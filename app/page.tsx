@@ -69,6 +69,11 @@ export default function Page() {
     put({ ...snapshot(doc), plan, updated: Date.now() });
   }
 
+  function saveDrip(id: string, drip: Draft["drip"]) {
+    // Arriva dopo una chiamata di rete: aggiorna il documento giusto senza perdere modifiche recenti.
+    setDrafts(items => items.map(d => d.id === id ? { ...d, drip } : d));
+  }
+
   function edit(index?: number) {
     setStartAt(index);
     setView("editor");
@@ -152,7 +157,7 @@ export default function Page() {
       </div>
       {warning && <p role="alert">{warning}</p>}
       {view === "editor" && doc.plan && <SessionTimer plan={doc.plan} save={savePlan} />}
-      {view === "planner" ? <Planner key={doc.id} doc={doc} save={savePlan} edit={edit} /> :
+      {view === "planner" ? <Planner key={doc.id} doc={doc} save={savePlan} saveDrip={saveDrip} edit={edit} /> :
       view === "history" ? <Versions versions={doc.versions} restore={v => {
         change({ title: v.title, paragraphs: splitText(v.text) }, true);
         edit();

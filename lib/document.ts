@@ -1,3 +1,4 @@
+import type { Rhythm } from "./drip";
 import type { Plan } from "./planning";
 
 export type Paragraph = { text: string; gap: string; reviewed: boolean };
@@ -9,6 +10,7 @@ export type Draft = Content & {
   updated: number;
   plan?: Plan;
   google?: { id: string; revision: string; length: number };
+  drip?: { rhythm: Rhythm; log: boolean; started?: number; docId?: string; sheetId?: string };
 };
 
 export const limit = 100_000;

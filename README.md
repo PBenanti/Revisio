@@ -25,7 +25,36 @@ Apri [http://127.0.0.1:3000](http://127.0.0.1:3000). Usa sempre la stessa origin
 3. Premi **Salva piano**. Ogni blocco contiene uno o più paragrafi non vuoti, senza spezzarli. I blocchi si adattano se aggiungi o rimuovi paragrafi. Seleziona una sessione per aprire il primo paragrafo ancora da rivedere. La percentuale dipende dalle conferme nell’editor, non dai minuti trascorsi.
 4. **Avvia timer** in Pianificazione o nell’editor. Il conto alla rovescia continua anche chiudendo la scheda; usa **Sospendi** per conservarne il tempo residuo. A fine sessione puoi avviare la pausa manualmente. Le fasce regolano il calendario, non bloccano l’editor.
 
-Il piano e il timer sono salvati per documento nello stesso browser. Aggiornare il piano reimposta il timer. Rimuoverlo non elimina testo, versioni o conferme. La pianificazione non invia dati a Google e non effettua modifiche automatiche.
+Il piano e il timer sono salvati per documento nello stesso browser. Aggiornare il piano reimposta il timer. Rimuoverlo non elimina testo, versioni o conferme. La pianificazione, da sola, non invia dati a Google e non effettua modifiche automatiche: lo fa soltanto la scrittura programmata, quando la avvii.
+
+## Scrittura programmata (dimostratore didattico)
+
+Revisio può far «scrivere» un testo già pronto in un documento Google a piccoli frammenti, seguendo le sessioni del piano. La cronologia delle versioni del documento mostrerà una stesura graduale che non è mai avvenuta: serve a mostrare, in aula o in un saggio, quanto quella cronologia sia fragile come prova di autorialità, e a mettere alla prova i sistemi di rilevamento. Non usarla per presentare come stesura progressiva un testo che non lo è.
+
+La scrittura è eseguita da un servizio Google Apps Script installato nel tuo account (cartella `apps-script`), attivato ogni minuto dai server di Google: dopo l’avvio il computer può restare spento.
+
+### Installare il servizio (una volta)
+
+1. Su [script.google.com](https://script.google.com) crea un nuovo progetto. In **Impostazioni progetto** attiva «Mostra il file manifest appsscript.json nell’editor».
+2. Sostituisci il contenuto di `Code.gs` e di `appsscript.json` con i file omonimi della cartella `apps-script`.
+3. Nell’editor esegui la funzione `configura` e concedi le autorizzazioni. Dal **Registro esecuzioni** copia la chiave.
+4. **Esegui il deployment → Nuovo deployment → Applicazione web**, con esecuzione come te stesso e accesso «Chiunque». Copia l’indirizzo che termina con `/exec`.
+5. In Revisio apri **Pianificazione**, salva un piano e incolla indirizzo e chiave in **Servizio di scrittura**. Restano nel `localStorage` di questo browser.
+
+La web app è raggiungibile da chiunque ne conosca l’indirizzo, ma accetta soltanto richieste con la chiave: trattala come una password. `rigeneraChiave` la sostituisce; per spegnere il servizio archivia il deployment.
+
+### Uso
+
+1. Importa il testo, imposta il piano e salvalo. L’inizio non può essere trascorso da più di cinque minuti: usa il pulsante **Ora**.
+2. Regola il ritmo: velocità di battitura, irregolarità, percentuale di refusi poi corretti e di ripensamenti (le ultime parole di una frase cancellate e riscritte). Revisio indica le parole al minuto che ogni sessione richiede e segnala i piani non credibili.
+3. Premi **Avvia scrittura**. Il servizio crea un nuovo documento su Drive e, se richiesto, un foglio con il registro di ogni scrittura (istante, evento, caratteri, posizione), utile come riferimento per i test. La prima scrittura arriva entro un minuto. **Ferma** interrompe la scrittura.
+
+### Limiti
+
+- Il servizio scrive una o più parole per volta, non singoli tasti, perché l’API di Google Docs ammette circa una scrittura al secondo per utente. La dimensione delle revisioni è quindi un indizio rilevabile.
+- I ripensamenti riscrivono le stesse parole cancellate. I refusi sono inversioni, doppie e lettere saltate.
+- Il servizio esegue una scrittura per volta: un nuovo avvio interrompe quella in corso. Apps Script limita il tempo giornaliero di esecuzione dei trigger; le pause tra le sessioni non lo consumano.
+- Il testo inviato è quello presente all’avvio. Le modifiche successive nell’editor non raggiungono il documento.
 
 ## Attivare Google Docs (facoltativo)
 
@@ -41,4 +70,4 @@ L’esportazione è manuale e unidirezionale. La prima crea un documento, le suc
 
 ## Verifica
 
-`npm.cmd test` esegue i test locali con risposte Google simulate. `npm.cmd run build` genera la build di produzione. Per verificare OAuth e le scritture reali occorre un account autorizzato nel progetto configurato.
+`npm.cmd test` esegue i test locali con risposte Google simulate, compreso il servizio di scrittura, eseguito con un orologio virtuale. `npm.cmd run build` genera la build di produzione. Per verificare OAuth e le scritture reali occorre un account autorizzato nel progetto configurato.

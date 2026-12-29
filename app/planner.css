@@ -92,3 +92,32 @@ main > .session-timer + .workspace:not(.focus) .paper { height: max(570px, calc(
   .session-timer .primary { padding-inline: 10px; gap: 5px; font-size: 13px; }
   .settings input:not([type=checkbox]), .settings select { font-size: 16px; }
 }
+.drip { padding: 24px 28px; display: grid; gap: 15px; grid-template-columns: minmax(0, 1fr); }
+.drip p { color: var(--secondary); margin: 0; }
+.drip label { display: grid; gap: 6px; font-weight: 600; font-size: 13px; min-width: 0; }
+.drip label.restriction { display: flex; align-items: center; gap: 10px; font-weight: 450; }
+.drip input:not([type=checkbox]) {
+  color: var(--body);
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  height: 40px;
+  padding: 0 10px;
+  width: 100%;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 450;
+  outline-color: var(--blue);
+}
+.drip-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px; }
+.drip details { border: 1px solid var(--edge); border-radius: 11px; padding: 12px 16px; }
+.drip details[open] { display: grid; gap: 12px; }
+.drip summary { cursor: pointer; font-weight: 600; }
+.drip-status { display: grid; gap: 4px; padding: 14px 16px; background: var(--focus); border-radius: 11px; }
+.drip-status .agenda-stats { margin: 0 0 6px; }
+.drip-links, .drip-actions { display: flex; flex-wrap: wrap; gap: 12px 20px; }
+.drip-links a { display: inline-flex; align-items: center; gap: 6px; color: var(--blue); font-weight: 600; }
+@media (max-width: 650px) {
+  .drip { padding: 15px; }
+  .drip input:not([type=checkbox]) { font-size: 16px; }
+}
