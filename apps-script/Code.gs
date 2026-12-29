@@ -4,53 +4,27 @@
  * Riceve da Revisio un testo e un piano di sessioni e lo scrive a frammenti in un
  * documento Google, dai server di Google: il computer può restare spento.
  * Serve a mostrare quanto sia fragile la cronologia delle versioni come prova di
- * autorialità. Ogni richiesta deve portare la chiave creata da configura().
+ * autorialità. Revisio chiama avvia, ferma e stato con l'API di Apps Script (scripts.run)
+ * e l'accesso Google dell'utente: il servizio non ha indirizzi pubblici né chiavi.
  */
 
 const BUDGET_MS = 50000;  // lavoro massimo per ogni esecuzione del trigger (una al minuto)
 const MIN_GAP_MS = 1250;  // distanza minima fra due scritture: l'API Docs ne ammette circa una al secondo
 const CHUNK = 2500;       // caratteri per proprietà (limite: 9 KB per valore)
 
-/** Da eseguire una volta nell'editor di Apps Script: crea la chiave e la scrive nel registro. */
-function configura() {
-  const P = PropertiesService.getScriptProperties();
-  let key = P.getProperty('key');
-  if (!key) {
-    key = Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '');
-    P.setProperty('key', key);
-  }
-  Logger.log('Chiave da incollare in Revisio: ' + key);
+/**
+ * Da eseguire una volta nell'editor di Apps Script: concede allo script le autorizzazioni
+ * con cui il trigger a tempo scriverà nei documenti.
+ */
+function autorizza() {
+  ScriptApp.getProjectTriggers();
+  Logger.log('Autorizzazione concessa. Stato del servizio: ' + stato().state);
 }
 
-/** Da eseguire nell'editor per sostituire la chiave: quella precedente smette di funzionare. */
-function rigeneraChiave() {
-  PropertiesService.getScriptProperties().deleteProperty('key');
-  configura();
-}
+/* ---------- funzioni chiamate da Revisio ---------- */
 
-function doGet() {
-  return ContentService.createTextOutput('Revisio: servizio di scrittura programmata attivo.');
-}
-
-function doPost(e) {
-  let out;
-  try {
-    const req = JSON.parse(e.postData.contents);
-    const key = PropertiesService.getScriptProperties().getProperty('key');
-    if (!key || typeof req.key !== 'string' || !same_(req.key, key)) throw new Error('Chiave non valida.');
-    if (req.action === 'start') out = start_(req);
-    else if (req.action === 'stop') out = stop_();
-    else if (req.action === 'status') out = status_();
-    else throw new Error('Richiesta sconosciuta.');
-  } catch (err) {
-    out = { error: String(err && err.message || err) };
-  }
-  return ContentService.createTextOutput(JSON.stringify(out)).setMimeType(ContentService.MimeType.JSON);
-}
-
-/* ---------- azioni ---------- */
-
-function start_(req) {
+function avvia(req) {
+  req = req || {};
   const text = String(req.text || '').replace(/\r\n?/g, '\n');
   if (!text.trim()) throw new Error('Manca il testo.');
   if (text.length > 100000) throw new Error('Testo troppo lungo (massimo 100.000 caratteri).');
@@ -99,16 +73,16 @@ function start_(req) {
   } finally {
     lock.releaseLock();
   }
-  return status_();
+  return stato();
 }
 
-function stop_() {
+function ferma() {
   PropertiesService.getScriptProperties().setProperty('stop', '1');
   removeTriggers_();
-  return status_();
+  return stato();
 }
 
-function status_() {
+function stato() {
   const P = PropertiesService.getScriptProperties();
   const job = readJob_(P);
   if (!job) return { state: 'none' };
@@ -290,13 +264,6 @@ function misspell_(piece) {
     : s.slice(0, i) + s.slice(i + 1);                                   // lettera saltata
   if (x === s) x = s.slice(0, i) + s.slice(i + 1);
   return piece.slice(0, w.index) + x + piece.slice(w.index + s.length);
-}
-
-function same_(a, b) {
-  if (a.length !== b.length) return false;
-  let diff = 0;
-  for (let i = 0; i < a.length; i++) diff |= a.charCodeAt(i) ^ b.charCodeAt(i);
-  return diff === 0;
 }
 
 function readJob_(P) {

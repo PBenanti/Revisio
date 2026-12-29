@@ -1,10 +1,10 @@
 import type { Draft } from "./document";
 
 export const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim();
-const scope = "https://www.googleapis.com/auth/drive.file";
+export const exportScope = "https://www.googleapis.com/auth/drive.file";
 const api = "https://docs.googleapis.com/v1/documents";
 
-type Token = { access_token: string; expires_in: number; error?: string };
+type Token = { access_token: string; expires_in: number; scope?: string; error?: string };
 type Identity = {
   initTokenClient(options: {
     client_id: string;
@@ -35,15 +35,18 @@ export function loadIdentity() {
   });
 }
 
-export function authorize() {
+export function authorize(scope = exportScope) {
   return new Promise<Token>((resolve, reject) => {
     if (!window.google || !clientId) return reject(new Error("OAuth non configurato."));
     const client = window.google.accounts.oauth2.initTokenClient({
       client_id: clientId,
       scope,
       callback: token => {
+        const granted = token.scope?.split(" ");
         if (token.error || !token.access_token) reject(new Error("Autorizzazione non concessa."));
-        else resolve(token);
+        else if (granted && !scope.split(" ").every(item => granted.includes(item))) {
+          reject(new Error("Autorizzazione incompleta: concedi tutti i permessi richiesti."));
+        } else resolve(token);
       },
       error_callback: () => reject(new Error("Accesso annullato o finestra bloccata.")),
     });

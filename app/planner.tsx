@@ -64,9 +64,10 @@ export function SessionTimer({ plan, save }: { plan: Plan; save: (plan: Plan) =>
 type PlannerProps = {
   doc: Draft; save: (plan?: Plan) => void; edit: (index: number) => void;
   saveDrip: (id: string, drip: Draft["drip"]) => void;
+  serviceToken: string; connectService: (token: string, seconds: number) => void;
 };
 
-export default function Planner({ doc, save, saveDrip, edit }: PlannerProps) {
+export default function Planner({ doc, save, saveDrip, serviceToken, connectService, edit }: PlannerProps) {
   const { plan, paragraphs } = doc;
   const [settings, setSettings] = useState(() => plan?.settings ?? defaults());
   const [custom, setCustom] = useState(() => !periods.some(([value]) => value === settings.duration));
@@ -183,7 +184,7 @@ export default function Planner({ doc, save, saveDrip, edit }: PlannerProps) {
         {preview ? "Annulla modifiche" : "Rimuovi piano"}
       </button>}
     </form>
-    {plan && !preview && !error && <Drip doc={doc} sessions={sessions} save={saveDrip} />}
+    {plan && !preview && !error && <Drip doc={doc} sessions={sessions} token={serviceToken} connect={connectService} save={saveDrip} />}
     {remove && <Modal title="Rimuovere il piano?" close={() => setRemove(false)}>
       <p>Il timer e il calendario saranno rimossi. Il testo e le conferme di revisione resteranno invariati.</p>
       <button className="primary" onClick={() => { save(undefined); reset(defaults()); setRemove(false); }}>Rimuovi piano</button>

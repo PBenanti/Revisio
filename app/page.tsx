@@ -30,7 +30,9 @@ export default function Page() {
   const [fromExport, setFromExport] = useState(false);
   const [saved, setSaved] = useState<"saving" | "saved" | "error">("saving");
   const [warning, setWarning] = useState("");
+  const [serviceToken, setServiceToken] = useState("");
   const expiration = useRef<number>(0);
+  const serviceExpiration = useRef<number>(0);
   const past = useRef<Content[]>([]);
   const future = useRef<Content[]>([]);
   const doc = drafts[0];
@@ -43,7 +45,7 @@ export default function Page() {
     }).catch(() => {
       if (live) { setSaved("error"); setDrafts([sample()]); }
     });
-    return () => { live = false; clearTimeout(expiration.current); };
+    return () => { live = false; clearTimeout(expiration.current); clearTimeout(serviceExpiration.current); };
   }, []);
 
   useEffect(() => {
@@ -72,6 +74,12 @@ export default function Page() {
   function saveDrip(id: string, drip: Draft["drip"]) {
     // Arriva dopo una chiamata di rete: aggiorna il documento giusto senza perdere modifiche recenti.
     setDrafts(items => items.map(d => d.id === id ? { ...d, drip } : d));
+  }
+
+  function connectService(access: string, seconds: number) {
+    clearTimeout(serviceExpiration.current);
+    setServiceToken(access);
+    serviceExpiration.current = window.setTimeout(() => setServiceToken(""), Math.max(0, seconds - 60) * 1000);
   }
 
   function edit(index?: number) {
@@ -157,7 +165,8 @@ export default function Page() {
       </div>
       {warning && <p role="alert">{warning}</p>}
       {view === "editor" && doc.plan && <SessionTimer plan={doc.plan} save={savePlan} />}
-      {view === "planner" ? <Planner key={doc.id} doc={doc} save={savePlan} saveDrip={saveDrip} edit={edit} /> :
+      {view === "planner" ? <Planner key={doc.id} doc={doc} save={savePlan} saveDrip={saveDrip}
+        serviceToken={serviceToken} connectService={connectService} edit={edit} /> :
       view === "history" ? <Versions versions={doc.versions} restore={v => {
         change({ title: v.title, paragraphs: splitText(v.text) }, true);
         edit();

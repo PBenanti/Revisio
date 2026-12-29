@@ -35,13 +35,16 @@ La scrittura è eseguita da un servizio Google Apps Script installato nel tuo ac
 
 ### Installare il servizio (una volta)
 
-1. Su [script.google.com](https://script.google.com) crea un nuovo progetto. In **Impostazioni progetto** attiva «Mostra il file manifest appsscript.json nell’editor».
-2. Sostituisci il contenuto di `Code.gs` e di `appsscript.json` con i file omonimi della cartella `apps-script`.
-3. Nell’editor esegui la funzione `configura` e concedi le autorizzazioni. Dal **Registro esecuzioni** copia la chiave.
-4. **Esegui il deployment → Nuovo deployment → Applicazione web**, con esecuzione come te stesso e accesso «Chiunque». Copia l’indirizzo che termina con `/exec`.
-5. In Revisio apri **Pianificazione**, salva un piano e incolla indirizzo e chiave in **Servizio di scrittura**. Restano nel `localStorage` di questo browser.
+Revisio chiama il servizio con l’API di Apps Script (`scripts.run`) e il tuo accesso Google: il servizio non ha indirizzi pubblici né chiavi. Perché Google accetti la chiamata, lo script e il client OAuth di Revisio devono appartenere allo stesso progetto Google Cloud. Configura prima il client OAuth come indicato in «Attivare Google Docs».
 
-La web app è raggiungibile da chiunque ne conosca l’indirizzo, ma accetta soltanto richieste con la chiave: trattala come una password. `rigeneraChiave` la sostituisce; per spegnere il servizio archivia il deployment.
+1. Nel progetto Google Cloud attiva anche [Apps Script API](https://console.cloud.google.com/apis/library/script.googleapis.com). In Google Auth Platform → **Accesso ai dati** aggiungi gli ambiti `…/auth/documents`, `…/auth/spreadsheets` e `…/auth/script.scriptapp`. Dalla pagina iniziale della console copia il **numero del progetto**.
+2. Su [script.google.com](https://script.google.com) crea un nuovo progetto. In **Impostazioni progetto** attiva «Mostra il file manifest appsscript.json nell’editor» e, in **Progetto Google Cloud Platform (GCP)**, scegli **Cambia progetto** e inserisci il numero copiato.
+3. Sostituisci il contenuto di `Code.gs` e di `appsscript.json` con i file omonimi della cartella `apps-script`.
+4. Nell’editor esegui una volta la funzione `autorizza` e concedi i permessi: servono al trigger che scrive quando Revisio è chiuso.
+5. **Esegui il deployment → Nuovo deployment → Eseguibile API**, con accesso «Solo io». Copia l’URL dell’eseguibile API (o l’ID del deployment).
+6. In Revisio apri **Pianificazione**, salva un piano, incolla l’URL in **Servizio di scrittura** e premi **Connetti Google per la scrittura**.
+
+Per la scrittura Revisio chiede a Google gli stessi tre ambiti dello script, più ampi di `drive.file`: è una condizione di `scripts.run`. Il token resta in memoria e scade dopo circa un’ora; la scrittura avviata prosegue comunque, e ricollegando Google si torna a vederne lo stato. Per spegnere il servizio archivia il deployment.
 
 ### Uso
 
@@ -59,7 +62,7 @@ La web app è raggiungibile da chiunque ne conosca l’indirizzo, ma accetta sol
 ## Attivare Google Docs (facoltativo)
 
 1. Crea o scegli un progetto in [Google Cloud](https://console.cloud.google.com/) e [attiva Google Docs API](https://console.cloud.google.com/apis/library/docs.googleapis.com).
-2. Configura la schermata di consenso in Google Auth Platform. In modalità di test aggiungi il tuo account agli utenti di prova. L’app richiede solo `https://www.googleapis.com/auth/drive.file`.
+2. Configura la schermata di consenso in Google Auth Platform. In modalità di test aggiungi il tuo account agli utenti di prova. Per l’esportazione l’app richiede solo `https://www.googleapis.com/auth/drive.file`.
 3. In [Client](https://console.cloud.google.com/auth/clients) crea un ID client OAuth di tipo **Applicazione web**. Aggiungi `http://127.0.0.1:3000` alle origini JavaScript autorizzate, senza barra finale. Se usi un’altra origine registrala esattamente, inclusa la porta.
 4. Crea `.env.local` nella cartella del progetto, seguendo `.env.example`. Dopo `NEXT_PUBLIC_GOOGLE_CLIENT_ID=` incolla solo l’ID client che termina con `.apps.googleusercontent.com`. Non inserire segreti client, chiavi private o token.
 5. Riavvia il server (`Ctrl+C`, poi `npm.cmd run dev`). Premi **Connetti Google**, autorizza l’app e scegli **Esporta → Crea in Google Docs**.
