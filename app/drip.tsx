@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Droplets, ExternalLink, FileText, Play, Square, Table } from "lucide-react";
+import { defaults as modelDefaults, locate, propose, quota, type Edit, type Provider } from "../lib/alter";
 import { plainText, type Draft } from "../lib/document";
 import {
   call, deploymentId, documentId, grace, pace, plausible, rhythmDefaults, serviceScope, stints,
@@ -12,6 +13,9 @@ import type { Session } from "../lib/planning";
 import { GoogleMark } from "./dialogs";
 
 const storageKey = "revisio-service";
+const modelKey = "revisio-model";
+type Models = { provider: Provider; keys: { claude: string; gemini: string }; models: { claude: string; gemini: string } };
+const noModel: Models = { provider: "none", keys: { claude: "", gemini: "" }, models: { claude: "", gemini: "" } };
 const clock = new Intl.DateTimeFormat("it-IT", { weekday: "short", hour: "2-digit", minute: "2-digit" });
 const states = { none: "", active: "Scrittura in corso", done: "Scrittura completata", stopped: "Scrittura fermata", failed: "Scrittura interrotta" };
 
@@ -31,12 +35,18 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now);
   const [configured, setConfigured] = useState(true);
+  const [ai, setAi] = useState<Models>(noModel);
+  const [edits, setEdits] = useState<Edit[]>();
+  const [phase, setPhase] = useState("");
   const invalidTarget = Boolean(target.trim()) && !documentId(target);
-  const ready = Boolean(token && deploymentId(deployment)) && !invalidTarget;
+  const missingKey = ai.provider !== "none" && !ai.keys[ai.provider].trim();
+  const ready = Boolean(token && deploymentId(deployment)) && !invalidTarget && !missingKey;
 
   useEffect(() => {
     try {
       setDeployment(localStorage.getItem(storageKey) ?? "");
+      const saved = JSON.parse(localStorage.getItem(modelKey) ?? "null");
+      if (saved) setAi({ provider: saved.provider ?? "none", keys: { ...noModel.keys, ...saved.keys }, models: { ...noModel.models, ...saved.models } });
     } catch {}
   }, []);
 
@@ -75,6 +85,11 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
     try { localStorage.setItem(storageKey, value); } catch {}
   }
 
+  function choose(next: Models) {
+    setAi(next);
+    try { localStorage.setItem(modelKey, JSON.stringify(next)); } catch {}
+  }
+
   async function login() {
     setBusy(true);
     setError("");
@@ -92,19 +107,33 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
     setBusy(true);
     setError("");
     try {
-      const next = await call(token, deployment, action, action === "ferma" ? undefined :
-        { title: doc.title, text: plainText(doc), stints: plan, rhythm, log, docId: documentId(target) || undefined });
+      let request: Record<string, unknown> | undefined;
+      if (action === "avvia") {
+        const text = plainText(doc);
+        let prepared: Edit[] = [];
+        if (ai.provider !== "none") {
+          // Il modello propone i punti in cui la prima stesura differisce dal testo finale.
+          setPhase(`${ai.provider === "claude" ? "Claude" : "Gemini"} prepara le alterazioni…`);
+          const settings = { provider: ai.provider, key: ai.keys[ai.provider], model: ai.models[ai.provider] };
+          prepared = locate(text, await propose(settings, text, quota(text)), plan);
+        }
+        setEdits(ai.provider === "none" ? undefined : prepared);
+        setPhase("Invio al servizio…");
+        request = { title: doc.title, text, stints: plan, rhythm, log, edits: prepared, docId: documentId(target) || undefined };
+      }
+      const next = await call(token, deployment, action, request);
       setStatus(next);
       if (action === "avvia") save(doc.id, { rhythm, log, target: target.trim() || undefined, started: next.started, docId: next.docId, sheetId: next.sheetId });
     } catch (e) {
       setError((e as Error).message);
     } finally {
       setBusy(false);
+      setPhase("");
     }
   }
 
   const percent = (value: number) => Math.round(value * 100);
-  const number = (name: keyof Rhythm, scale = 1) => ({
+  const number = (name: Exclude<keyof Rhythm, "sweep">, scale = 1) => ({
     type: "number", required: true, value: Math.round(rhythm[name] * scale * 100) / 100,
     onChange: (e: React.ChangeEvent<HTMLInputElement>) => setRhythm({ ...rhythm, [name]: Number(e.target.value) / scale }),
   });
@@ -120,7 +149,7 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
         <strong className="accent">{percent(status.position / Math.max(1, status.length))}%</strong>
       </div>
       <progress value={status.position} max={status.length} />
-      <small>{status.counts.writes} scritture · {status.counts.typos} refusi corretti · {status.counts.rethinks} ripensamenti</small>
+      <small>{status.counts.writes} scritture · {status.counts.typos} refusi · {status.counts.fixes ?? 0} correzioni · {status.counts.rethinks} ripensamenti · {status.counts.revisions ?? 0} revisioni di fine sessione</small>
       {status.error && <small className="danger">Ultimo errore: {status.error}</small>}
     </div>}
     {doc.drip?.docId && <div className="drip-links">
@@ -139,6 +168,38 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
       <label>Ripensamenti (%)<input min={0} max={50} {...number("rethinks", 100)} /></label>
       <label>Parole per inserimento<input min={1} max={12} step={1} {...number("words")} /></label>
     </div>
+    <details className="alterations">
+      <summary>Alterazioni della stesura</summary>
+      <small>Il servizio non si limita ad accodare il testo: inserisce refusi, piccole correzioni e cancellazioni e, a fine sessione, torna indietro a rivedere i passi lasciati in bozza.</small>
+      <label className="restriction">
+        <input type="checkbox" checked={rhythm.sweep} onChange={e => setRhythm({ ...rhythm, sweep: e.target.checked })} />
+        Revisione di fine sessione
+      </label>
+      <label>Modello per le alterazioni
+        <select value={ai.provider} onChange={e => choose({ ...ai, provider: e.target.value as Provider })}>
+          <option value="none">Nessuno: solo refusi e ripensamenti meccanici</option>
+          <option value="claude">Claude (Anthropic)</option>
+          <option value="gemini">Gemini (Google)</option>
+        </select>
+      </label>
+      {ai.provider !== "none" && <>
+        <label>Chiave API di {ai.provider === "claude" ? "Claude" : "Gemini"}
+          <input type="password" autoComplete="off" value={ai.keys[ai.provider]}
+            onChange={e => choose({ ...ai, keys: { ...ai.keys, [ai.provider]: e.target.value } })} />
+        </label>
+        <label>Modello
+          <input value={ai.models[ai.provider]} placeholder={modelDefaults[ai.provider]}
+            onChange={e => choose({ ...ai, models: { ...ai.models, [ai.provider]: e.target.value } })} />
+        </label>
+        <small>All’avvio il testo viene inviato a {ai.provider === "claude" ? "Anthropic" : "Google"} dal tuo browser: il modello propone i punti in cui una prima stesura sarebbe stata diversa. La chiave resta in questo browser e non viene sincronizzata.</small>
+      </>}
+      {edits && <>
+        <small>{edits.length} alterazioni generate: {edits.filter(e => !e.sweep).length} corrette subito, {edits.filter(e => e.sweep).length} nella revisione di fine sessione.</small>
+        <ul className="edit-list">
+          {edits.map(edit => <li key={edit.at}><del>{edit.draft}</del> <ins>{plainText(doc).substr(edit.at, edit.len)}</ins><small>{edit.sweep ? "revisione" : "subito"}</small></li>)}
+        </ul>
+      </>}
+    </details>
     <label className="restriction">
       <input type="checkbox" checked={log} onChange={e => setLog(e.target.checked)} />
       Registra ogni scrittura in un foglio Google (riferimento per i test di rilevamento)
@@ -154,13 +215,14 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
 
     {!configured && <small className="danger">Firebase non è configurato: apri Revisio dall’indirizzo pubblicato o segui il README.</small>}
     {!token && status && <small>Collega Google per aggiornare lo stato: la scrittura avviata prosegue comunque.</small>}
+    {missingKey && <small className="danger">Inserisci la chiave API del modello scelto, oppure scegli «Nessuno».</small>}
     {late && !active && <small className="danger">Il piano inizia nel passato: aggiorna l’inizio nelle impostazioni (pulsante «Ora») prima di avviare.</small>}
     {elsewhere && <small className="danger">Il servizio sta già scrivendo un altro documento: un nuovo avvio lo interrompe.</small>}
     {error && <p role="alert">{error}</p>}
     <div className="drip-actions">
       {!token ? <button className="secondary" disabled={busy || !configured} onClick={login}><GoogleMark />{busy ? "Accesso in corso…" : "Connetti Google per la scrittura"}</button> :
         <button className="primary" disabled={busy || !ready || late} onClick={() => send("avvia")}>
-          <Play />{busy ? "Attendere…" : active ? "Interrompi e riavvia" : "Avvia scrittura"}
+          <Play />{busy ? phase || "Attendere…" : active ? "Interrompi e riavvia" : "Avvia scrittura"}
         </button>}
       {active && token && <button className="secondary" disabled={busy} onClick={() => send("ferma")}><Square />Ferma</button>}
     </div>

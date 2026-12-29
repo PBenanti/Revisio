@@ -12,6 +12,8 @@
 const BUDGET_MS = 50000;  // lavoro massimo per ogni esecuzione del trigger (una al minuto)
 const MIN_GAP_MS = 1250;  // distanza minima fra due scritture: l'API Docs ne ammette circa una al secondo
 const CHUNK = 2500;       // caratteri per proprietà (limite: 9 KB per valore)
+const MAX_DELAY_MS = 30000; // nessuna attesa può superare il lavoro di un'esecuzione
+const UNSUPPORTED = /[\u0000-\u0008\u000c-\u001f\ue000-\uf8ff]/;
 
 /**
  * Da eseguire una volta nell'editor di Apps Script: concede allo script le autorizzazioni
@@ -29,6 +31,8 @@ function avvia(req) {
   const text = String(req.text || '').replace(/\r\n?/g, '\n');
   if (!text.trim()) throw new Error('Manca il testo.');
   if (text.length > 100000) throw new Error('Testo troppo lungo (massimo 100.000 caratteri).');
+  // Docs elimina questi caratteri: rifiutarli mantiene esatte le posizioni nel documento.
+  if (UNSUPPORTED.test(text)) throw new Error('Il testo contiene caratteri non supportati da Google Docs.');
   const now = Date.now();
   const stints = (Array.isArray(req.stints) ? req.stints : []).map(function (s) {
     return { start: Number(s.start), end: Number(s.end), from: Number(s.from), to: Number(s.to) };
@@ -43,6 +47,7 @@ function avvia(req) {
   if (at !== text.length) throw new Error('Il piano non copre tutto il testo.');
   if (stints[0].start < now - 5 * 60000) throw new Error('Il piano inizia nel passato: aggiorna l’inizio in Revisio.');
   if (time > now + 8 * 86400000) throw new Error('Il piano supera la durata massima.');
+  const edits = edits_(req.edits, text, stints);
 
   const P = PropertiesService.getScriptProperties();
   P.setProperty('stop', '1');
@@ -66,7 +71,10 @@ function avvia(req) {
     const job = {
       state: 'active', docId: docId, sheetId: sheetId, rhythm: rhythm_(req.rhythm), length: text.length,
       started: now, stints: stints, stint: 0, position: 0, idle: false, burst: between_(120, 500),
-      failures: 0, error: '', counts: { writes: 0, typos: 0, rethinks: 0 }
+      // base: indice del documento da cui parte il testo; written: battute presenti ora;
+      // pending: passi lasciati in bozza, da correggere nella revisione di fine sessione
+      base: end_(docId), written: 0, edits: edits, edit: 0, pending: [], delta: 0,
+      failures: 0, error: '', counts: { writes: 0, typos: 0, rethinks: 0, fixes: 0, revisions: 0 }
     };
     P.setProperty('job', JSON.stringify(job));
     P.deleteProperty('stop');
@@ -104,8 +112,30 @@ function rhythm_(r) {
   return {
     speed: num(r.speed, 35, 5, 65), jitter: num(r.jitter, 0.45, 0, 1.2),
     typos: num(r.typos, 0.04, 0, 0.3), rethinks: num(r.rethinks, 0.05, 0, 0.5),
-    words: Math.round(num(r.words, 1, 1, 12))
+    words: Math.round(num(r.words, 1, 1, 12)), sweep: r.sweep !== false
   };
+}
+
+/**
+ * Alterazioni preparate da Revisio: punti in cui la prima stesura differisce dal testo finale.
+ * Ognuna sostituisce text.substr(at, len) con draft; sweep indica la correzione a fine sessione.
+ */
+function edits_(list, text, stints) {
+  if (list == null) return [];
+  if (!Array.isArray(list) || list.length > 500) throw new Error('Alterazioni non valide.');
+  let at = 0;
+  return list.map(function (e) {
+    const edit = { at: Number(e.at), len: Number(e.len), draft: String(e.draft == null ? '' : e.draft), sweep: !!e.sweep };
+    const final = text.substr(edit.at, edit.len);
+    const ok = Math.floor(edit.at) === edit.at && Math.floor(edit.len) === edit.len && edit.at >= at &&
+      edit.len >= 1 && edit.len <= 200 && edit.at + edit.len <= text.length &&
+      edit.draft.length >= 1 && edit.draft.length <= 200 && edit.draft !== final &&
+      !/\n/.test(final + edit.draft) && !UNSUPPORTED.test(edit.draft) &&
+      stints.some(function (s) { return s.from <= edit.at && edit.at + edit.len <= s.to; });
+    if (!ok) throw new Error('Alterazioni non valide.');
+    at = edit.at + edit.len;
+    return edit;
+  });
 }
 
 /** Il documento scelto in Revisio: deve esistere ed essere modificabile dall'utente. */
@@ -148,7 +178,26 @@ function run_() {
       if (P.getProperty('stop')) { job.state = 'stopped'; break; }
       if (job.stint >= job.stints.length) { job.state = 'done'; break; }
       const s = job.stints[job.stint];
-      if (job.position >= s.to) { job.stint++; job.idle = false; continue; }
+      if (job.position >= s.to) {
+        // revisione di fine sessione: si torna sui passi lasciati in bozza, dall'alto in basso
+        if (job.pending.length) {
+          const wait = between_(2500, 7000);
+          if (wait + 5000 > left()) break;
+          Utilities.sleep(wait);
+          const item = job.pending[0];
+          const index = job.base + item.p + job.delta;
+          write_(job.docId, [
+            { deleteContentRange: { range: { startIndex: index, endIndex: index + item.d } } },
+            { insertText: { location: { index: index }, text: item.f } }
+          ]);
+          job.delta += item.f.length - item.d; job.written += item.f.length - item.d;
+          job.pending.shift(); job.counts.revisions++; job.counts.writes++;
+          note('revisione', item.f.length);
+          P.setProperty('job', JSON.stringify(job));
+          continue;
+        }
+        job.stint++; job.idle = false; job.delta = 0; continue;
+      }
 
       const now = Date.now();
       if (now < s.start) { // pausa fra due sessioni
@@ -158,7 +207,8 @@ function run_() {
 
       // ritmo: si scrive alla velocità naturale, a raffiche separate da soste,
       // così che il blocco riempia la sessione; se la sessione è troppo breve si accelera
-      const span = Math.max(1000, s.end - s.start);
+      // con la revisione attiva la stesura occupa il 90% della sessione, il resto serve a rileggere
+      const span = Math.max(1000, (s.end - s.start) * (r.sweep ? 0.9 : 1));
       const rate = (s.to - s.from) / (span / 1000);
       const cps = Math.max(r.speed * 5.5 / 60, rate * 1.3);
       const lead = job.position - (s.from + (s.to - s.from) * Math.min(1, (now - s.start) / span));
@@ -173,6 +223,34 @@ function run_() {
       if (lead > job.burst && now < s.end) { job.idle = true; note('sosta', 0); continue; }
       const factor = lead < -cps * 15 ? 0.55 : 1;
 
+      // alterazione: in questo punto la prima stesura è diversa dal testo finale
+      const next = job.edits[job.edit];
+      if (next && next.at < job.position) { job.edit++; continue; }
+      if (next && next.at === job.position) {
+        const fin = text.substr(next.at, next.len);
+        const wait = Math.min(MAX_DELAY_MS, Math.max(MIN_GAP_MS, next.draft.length / cps * 1000 * lognormal_(r.jitter) * factor));
+        if (wait + 9000 > left()) break;
+        Utilities.sleep(wait);
+        const from = job.written;
+        insert_(job.docId, next.draft); job.written += next.draft.length; job.counts.writes++;
+        note('bozza', next.draft.length);
+        if (next.sweep && r.sweep) {
+          job.pending.push({ p: from, d: next.draft.length, f: fin, e: next.at + next.len });
+        } else { // piccola correzione: cancella e riscrive subito
+          Utilities.sleep(between_(MIN_GAP_MS, 3000));
+          deleteTail_(job.docId, next.draft.length); job.written -= next.draft.length;
+          note('cancellazione', next.draft.length);
+          Utilities.sleep(between_(MIN_GAP_MS, 2200));
+          insert_(job.docId, fin); job.written += fin.length;
+          job.counts.fixes++; job.counts.writes += 2; note('correzione', fin.length);
+        }
+        job.position = next.at + next.len; job.edit++;
+        job.failures = 0; job.error = '';
+        P.setProperty('job', JSON.stringify(job));
+        continue;
+      }
+      const limit = next ? Math.min(s.to, next.at) : s.to;
+
       // frammento: una parola o un blocco di parole (fino a r.words), comunque abbastanza lungo
       // da rispettare l'intervallo minimo fra due scritture
       const least = Math.ceil(cps * MIN_GAP_MS / 1000 / factor);
@@ -182,9 +260,9 @@ function run_() {
       word.lastIndex = end;
       while (true) {
         const m = word.exec(text);
-        end = m ? Math.min(word.lastIndex, s.to) : s.to;
+        end = m ? Math.min(word.lastIndex, limit) : limit;
         count++;
-        if (end >= s.to || end - job.position >= 160) break;
+        if (end >= limit || end - job.position >= 160) break;
         if (count >= want && end - job.position >= least) break;
         if (/[\n.!?]\s*$/.test(text.slice(job.position, end))) break;
       }
@@ -196,20 +274,28 @@ function run_() {
       if (/\n/.test(piece)) delay += between_(3000, 9000) * factor;
       else if (sentence) { if (Math.random() < 0.5) delay += between_(1000, 4000) * factor; }
       else if (last !== '' && ',;:'.indexOf(last) >= 0) delay += between_(200, 900);
-      delay = Math.max(MIN_GAP_MS, delay);
+      delay = Math.min(MAX_DELAY_MS, Math.max(MIN_GAP_MS, delay));
       if (delay > left()) break;
       Utilities.sleep(delay);
 
       const wrong = (Math.random() < r.typos && !/\n/.test(piece)) ? misspell_(piece) : null;
-      if (wrong && left() > 6000) {
-        insert_(job.docId, wrong); note('refuso', wrong.length);
-        Utilities.sleep(between_(MIN_GAP_MS, 2400));
-        deleteTail_(job.docId, wrong.length); note('cancellazione', wrong.length);
-        Utilities.sleep(MIN_GAP_MS);
-        job.counts.typos++; job.counts.writes += 2;
+      if (wrong && r.sweep && Math.random() < 0.3) {
+        // refuso non visto: resta nel testo fino alla revisione di fine sessione
+        job.pending.push({ p: job.written, d: wrong.length, f: piece, e: end });
+        insert_(job.docId, wrong); job.written += wrong.length;
+        job.counts.typos++; job.counts.writes++; note('refuso', wrong.length);
+      } else {
+        if (wrong && left() > 6000) {
+          insert_(job.docId, wrong); note('refuso', wrong.length);
+          Utilities.sleep(between_(MIN_GAP_MS, 2400));
+          deleteTail_(job.docId, wrong.length); note('cancellazione', wrong.length);
+          Utilities.sleep(MIN_GAP_MS);
+          job.counts.typos++; job.counts.writes += 2;
+        }
+        insert_(job.docId, piece); job.written += piece.length;
+        job.counts.writes++; note('scrittura', piece.length);
       }
-      insert_(job.docId, piece);
-      job.position = end; job.counts.writes++; note('scrittura', piece.length);
+      job.position = end;
 
       // ripensamento: cancella le ultime parole della frase e le riscrive
       if (sentence && Math.random() < r.rethinks && left() > 8000) {
@@ -217,10 +303,12 @@ function run_() {
         const tail = text.slice(paragraph, job.position);
         const k = 2 + Math.floor(Math.random() * 5);
         const m = tail.match(new RegExp('(?:\\S+\\s*){1,' + k + '}$'));
-        if (m && m[0].length < tail.length) {
+        const held = job.pending[job.pending.length - 1];
+        // non si torna su un passo che attende la revisione: lì il documento non coincide col testo
+        if (m && m[0].length < tail.length && (!held || held.e <= job.position - m[0].length)) {
           Utilities.sleep(between_(1500, 4000));
           deleteTail_(job.docId, m[0].length);
-          job.position -= m[0].length; job.counts.rethinks++; job.counts.writes++;
+          job.position -= m[0].length; job.written -= m[0].length; job.counts.rethinks++; job.counts.writes++;
           note('ripensamento', m[0].length);
         }
       }
@@ -249,10 +337,14 @@ function insert_(docId, text) {
   if (text) write_(docId, [{ insertText: { endOfSegmentLocation: {}, text: text } }]);
 }
 
+/** Indice in cui finisce il testo del documento, prima dell'ultimo a capo (che non si può cancellare). */
+function end_(docId) {
+  const content = Docs.Documents.get(docId, { fields: 'body(content(endIndex))' }).body.content;
+  return content[content.length - 1].endIndex - 1;
+}
+
 function deleteTail_(docId, length) {
-  const doc = Docs.Documents.get(docId, { fields: 'body(content(endIndex))' });
-  const content = doc.body.content;
-  const end = content[content.length - 1].endIndex - 1; // l'ultimo a capo del corpo non si può cancellare
+  const end = end_(docId);
   const start = Math.max(1, end - length);
   if (end > start) write_(docId, [{ deleteContentRange: { range: { startIndex: start, endIndex: end } } }]);
 }

@@ -4,12 +4,13 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { splitText, plainText } from "../lib/document.ts";
 import { defaults, schedule } from "../lib/planning.ts";
+import { defaults as models, locate, propose } from "../lib/alter.ts";
 import { call, deploymentId, documentId, stints } from "../lib/drip.ts";
 
 // Esegue apps-script/Code.gs con servizi Google simulati e un orologio virtuale.
-function service(start: number) {
+function service(start: number, initial = "\n") {
   let clock = start;
-  let body = "\n";
+  let body = initial;
   const writes: number[] = [];
   const props: Record<string, string> = {};
   class FakeDate extends Date {
@@ -44,7 +45,9 @@ function service(start: number) {
         clock += 300;
         writes.push(clock);
         for (const request of update.requests) {
-          if (request.insertText) body = body.slice(0, -1) + request.insertText.text + "\n";
+          const at = request.insertText?.location?.index;
+          if (at) body = body.slice(0, at - 1) + request.insertText.text + body.slice(at - 1);
+          else if (request.insertText) body = body.slice(0, -1) + request.insertText.text + "\n";
           else {
             const { startIndex, endIndex } = request.deleteContentRange.range;
             body = body.slice(0, startIndex - 1) + body.slice(endIndex - 1);
@@ -157,4 +160,62 @@ test("servizio: scrive nel documento scelto, anche a blocchi di parole", () => {
   assert.equal(s.body(), text + "\n");
   // blocchi più grandi: molte meno scritture delle parole del testo
   assert.ok(s.status().counts.writes < text.split(/\s+/).length / 2);
+});
+
+test("servizio: bozze, correzioni in linea e revisione di fine sessione portano al testo finale", () => {
+  const proposals = [
+    { final: "registra una sequenza", draft: "tiene traccia di una serie", when: "sweep" },
+    { final: "fidarsene", draft: "crederci", when: "inline" },
+    { final: "un indizio", draft: "una prova debole", when: "sweep" },
+    { final: "non compare nel testo", draft: "x", when: "sweep" },
+    { final: "nulla di più", draft: "nulla di più", when: "inline" },
+  ];
+  const edits = locate(text, proposals, plan);
+  assert.deepEqual(edits.map(e => [text.substr(e.at, e.len), e.draft, e.sweep]), [
+    ["registra una sequenza", "tiene traccia di una serie", true],
+    ["fidarsene", "crederci", false],
+    ["un indizio", "una prova debole", true],
+  ]);
+  assert.ok(edits[0].at < edits[1].at && edits[1].at < edits[2].at);
+
+  // documento con testo già presente: le posizioni della revisione partono dopo di esso
+  const s = service(start, "Titolo già scritto\n");
+  assert.throws(() => s.start({ text, stints: plan, edits: [{ at: 5, len: 3, draft: "a\nb", sweep: true }] }), /Alterazioni/);
+  const target = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345";
+  s.start({ text, stints: plan, docId: target, edits, rhythm: { typos: 0.15, rethinks: 0.2 } });
+  let next = start + 40_000;
+  let drafted = false;
+  for (let i = 0; i < 400 && JSON.parse(s.props.job).state === "active"; ++i) {
+    s.advance(next);
+    s.tick();
+    drafted ||= s.body().includes("tiene traccia di una serie");
+    next += 60_000 * Math.max(1, Math.ceil((s.now() - next) / 60_000));
+  }
+  const status = s.status();
+  assert.equal(status.state, "done");
+  assert.ok(drafted, "la bozza deve comparire nel documento prima della revisione");
+  assert.equal(s.body(), "Titolo già scritto\n" + text + "\n");
+  assert.equal(status.counts.fixes, 1);
+  assert.ok(status.counts.revisions >= 2);
+});
+
+test("alterazioni: richieste a Claude e a Gemini e lettura della risposta", async t => {
+  const calls: { url: string; init: RequestInit }[] = [];
+  const answer = 'Ecco: {"edits":[{"final":"un indizio","draft":"una traccia","when":"sweep"}]}';
+  t.mock.method(globalThis, "fetch", async (url: string, init: RequestInit) => {
+    calls.push({ url, init });
+    return calls.length === 1 ? Response.json({ content: [{ type: "text", text: answer }] }) :
+      calls.length === 2 ? Response.json({ candidates: [{ content: { parts: [{ text: answer }] } }] }) :
+      Response.json({ error: { message: "API key not valid" } }, { status: 400 });
+  });
+  const claude = await propose({ provider: "claude", key: "sk-test", model: "" }, "Testo", 3);
+  assert.deepEqual(claude, [{ final: "un indizio", draft: "una traccia", when: "sweep" }]);
+  assert.equal(calls[0].url, "https://api.anthropic.com/v1/messages");
+  const headers = calls[0].init.headers as Record<string, string>;
+  assert.equal(headers["x-api-key"], "sk-test");
+  assert.equal(JSON.parse(String(calls[0].init.body)).model, models.claude);
+  const gemini = await propose({ provider: "gemini", key: "g-test", model: "modello-scelto" }, "Testo", 3);
+  assert.equal(gemini.length, 1);
+  assert.match(calls[1].url, /models\/modello-scelto:generateContent$/);
+  await assert.rejects(propose({ provider: "gemini", key: "errata", model: "" }, "Testo", 3), /API key not valid/);
 });

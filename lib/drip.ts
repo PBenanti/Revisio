@@ -5,16 +5,16 @@ import type { Session } from "./planning";
 // apps-script), che lo scrive a frammenti in un documento Google secondo il piano.
 // Revisio lo chiama con l'API di Apps Script e l'accesso OAuth dell'utente.
 
-export type Rhythm = { speed: number; jitter: number; typos: number; rethinks: number; words: number };
+export type Rhythm = { speed: number; jitter: number; typos: number; rethinks: number; words: number; sweep: boolean };
 export type Stint = { start: number; end: number; from: number; to: number };
 export type Status = {
   state: "none" | "active" | "done" | "stopped" | "failed";
   position: number; length: number; started: number; stint: number; stints: number;
-  waitingUntil: number; counts: { writes: number; typos: number; rethinks: number };
+  waitingUntil: number; counts: { writes: number; typos: number; rethinks: number; fixes?: number; revisions?: number };
   error: string; docId: string; sheetId: string;
 };
 
-export const rhythmDefaults: Rhythm = { speed: 35, jitter: 0.45, typos: 0.04, rethinks: 0.05, words: 1 };
+export const rhythmDefaults: Rhythm = { speed: 35, jitter: 0.45, typos: 0.04, rethinks: 0.05, words: 1, sweep: true };
 export const plausible = 70; // parole al minuto oltre le quali una stesura non è credibile
 export const grace = 5 * 60_000; // ritardo ammesso sull'inizio del piano
 

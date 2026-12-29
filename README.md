@@ -64,6 +64,7 @@ Revisio può far «scrivere» un testo già pronto in un documento Google a picc
 - **Accesso e documento.** Revisio si collega al tuo account Google con OAuth (tramite Firebase) e la scrittura opera su un solo documento: quello di cui incolli l’indirizzo o l’ID (`documentId`), oppure uno nuovo creato per l’occasione. Le modifiche passano dall’API di Google Docs (`documents.batchUpdate`).
 - **Coda remota e scheduler.** All’avvio il testo e il piano vengono accodati su un servizio Google Apps Script installato nel tuo account (cartella `apps-script`). Un trigger a tempo lo attiva ogni minuto dai server di Google: dopo l’avvio il computer può restare spento.
 - **Unità e durata.** La bozza già pronta viene divisa in sessioni secondo il piano, su una durata complessiva da 30 minuti a una settimana; dentro ogni sessione il servizio inserisce parole singole o blocchi di parole, fino al numero massimo che indichi.
+- **Non solo accodamenti.** La scrittura non è una sequenza lineare di aggiunte. Il servizio inserisce sequenze intermedie: refusi cancellati e riscritti, piccole correzioni (una parola o un giro di frase scritto in un modo e subito sostituito), ripensamenti a fine frase. A fine sessione esegue una revisione: torna indietro nel documento, dall’alto in basso, e corregge i passi lasciati in bozza e i refusi sfuggiti.
 - **Pause e fasce orarie.** Tra un inserimento e l’altro passano pause variabili: l’irregolarità del ritmo, le soste tra una raffica e la successiva, le attese a fine frase e a fine capoverso. Le sessioni cadono solo nei giorni e nella fascia oraria scelti nel piano, e fuori da quelle non viene scritto nulla.
 
 ### Installare il servizio (una volta)
@@ -79,25 +80,32 @@ Revisio chiama il servizio con l’API di Apps Script (`scripts.run`) e il tuo a
 
 Per la scrittura Revisio chiede a Google gli stessi tre ambiti dello script, più ampi di `drive.file`: è una condizione di `scripts.run`. Il token resta in memoria e scade dopo circa un’ora; la scrittura avviata prosegue comunque, e ricollegando Google si torna a vederne lo stato. Per spegnere il servizio archivia il deployment.
 
+Quando `Code.gs` cambia, incolla la nuova versione nell’editor e pubblica: **Esegui il deployment → Gestisci deployment → Modifica → Versione: Nuova versione → Esegui il deployment**. L’URL resta lo stesso.
+
 ### Uso
 
 1. Importa il testo, imposta il piano e salvalo. L’inizio non può essere trascorso da più di cinque minuti: usa il pulsante **Ora**.
 2. In **Documento di destinazione** incolla l’indirizzo o l’ID del documento Google in cui scrivere; lascia vuoto per crearne uno nuovo. In un documento che contiene già del testo la scrittura comincia in fondo, da un nuovo capoverso.
 3. Regola il ritmo: velocità di battitura, irregolarità, percentuale di refusi poi corretti e di ripensamenti (le ultime parole di una frase cancellate e riscritte), parole per inserimento (1 per parole singole, di più per blocchi di lunghezza variabile). Revisio indica le parole al minuto che ogni sessione richiede e segnala i piani non credibili.
-4. Premi **Avvia scrittura**. Se richiesto, il servizio crea anche un foglio con il registro di ogni scrittura (istante, evento, caratteri, posizione), utile come riferimento per i test. La prima scrittura arriva entro un minuto. **Ferma** interrompe la scrittura.
+4. In **Alterazioni della stesura** scegli se attivare la revisione di fine sessione e quale modello usare:
+   - **Nessuno**: refusi e ripensamenti meccanici; una parte dei refusi resta nel testo fino alla revisione.
+   - **Claude** o **Gemini**: incolla la chiave API ed eventualmente il nome del modello (predefiniti: `claude-sonnet-5-6` e `gemini-helium`). All’avvio il modello legge il testo e indica i punti in cui una prima stesura plausibile sarebbe stata diversa; Revisio li colloca nel testo, scarta quelli che non reggono e ne mostra l’elenco, con la bozza barrata e la versione finale. Circa metà viene corretta subito, l’altra metà nella revisione.
+5. Premi **Avvia scrittura**. Se richiesto, il servizio crea anche un foglio con il registro di ogni scrittura (istante, evento, caratteri, posizione), utile come riferimento per i test. La prima scrittura arriva entro un minuto. **Ferma** interrompe la scrittura.
 
 ### Limiti
 
 - Il servizio scrive una o più parole per volta, non singoli tasti, perché l’API di Google Docs ammette circa una scrittura al secondo per utente. La dimensione delle revisioni è quindi un indizio rilevabile.
 - Il testo viene sempre aggiunto in fondo al documento. Durante la scrittura non modificare il documento a mano: le cancellazioni dei refusi e dei ripensamenti agiscono sulle ultime battute.
-- I ripensamenti riscrivono le stesse parole cancellate. I refusi sono inversioni, doppie e lettere saltate.
+- I ripensamenti riscrivono le stesse parole cancellate. I refusi sono inversioni, doppie e lettere saltate. Solo le alterazioni proposte da Claude o Gemini cambiano davvero le parole tra bozza e testo finale.
+- Con Claude o Gemini il testo viene inviato dal browser ad Anthropic o a Google, a consumo sulla tua chiave. La chiave resta nel `localStorage` di quel browser: non viene sincronizzata né inviata al servizio di scrittura.
+- La revisione di fine sessione usa le posizioni nel documento: se il documento viene modificato a mano durante la scrittura, le correzioni finiscono nel punto sbagliato.
 - Il servizio esegue una scrittura per volta: un nuovo avvio interrompe quella in corso. Apps Script limita il tempo giornaliero di esecuzione dei trigger; le pause tra le sessioni non lo consumano.
 - Il testo inviato è quello presente all’avvio. Le modifiche successive nell’editor non raggiungono il documento.
 
 ## Struttura del progetto
 
 - `app/` — interfaccia: editor, cronologia, pianificazione, pannello della scrittura programmata (`drip.tsx`), manifest e icone dell’app installabile.
-- `lib/` — logica: documenti e versioni (`document.ts`), piano e timer (`planning.ts`), chiamata al servizio (`drip.ts`), Firebase (`firebase.ts`), fusione dei documenti sincronizzati (`sync.ts`), esportazione (`google.ts`), archivio locale (`storage.ts`).
+- `lib/` — logica: documenti e versioni (`document.ts`), piano e timer (`planning.ts`), chiamata al servizio (`drip.ts`), alterazioni con Claude o Gemini (`alter.ts`), Firebase (`firebase.ts`), fusione dei documenti sincronizzati (`sync.ts`), esportazione (`google.ts`), archivio locale (`storage.ts`).
 - `apps-script/` — il servizio di scrittura da installare in Google Apps Script.
 - `scripts/firebase-setup.sh`, `firebase.json`, `firestore.rules` — pubblicazione e regole di accesso.
 - `public/` — icone e service worker. `tests/` — test eseguiti con `npm test`.
@@ -110,4 +118,4 @@ L’esportazione è manuale e unidirezionale. La prima crea un documento, le suc
 
 ## Verifica
 
-`npm.cmd test` esegue i test locali con risposte Google simulate, compresi il servizio di scrittura, eseguito con un orologio virtuale, e la fusione dei documenti sincronizzati. `npm.cmd run build` genera il sito statico nella cartella `out`. L’accesso, Firestore e le scritture reali si verificano solo sul progetto Firebase configurato.
+`npm.cmd test` esegue i test locali con risposte simulate di Google, Claude e Gemini, compresi il servizio di scrittura, eseguito con un orologio virtuale, e la fusione dei documenti sincronizzati. `npm.cmd run build` genera il sito statico nella cartella `out`. L’accesso, Firestore e le scritture reali si verificano solo sul progetto Firebase configurato.
