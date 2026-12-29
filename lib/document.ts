@@ -1,3 +1,5 @@
+import type { Plan } from "./planning";
+
 export type Paragraph = { text: string; gap: string; reviewed: boolean };
 export type Version = { title: string; text: string; at: number };
 export type Content = { title: string; paragraphs: Paragraph[] };
@@ -5,6 +7,7 @@ export type Draft = Content & {
   id: string;
   versions: Version[];
   updated: number;
+  plan?: Plan;
   google?: { id: string; revision: string; length: number };
 };
 

@@ -10,20 +10,21 @@ import { type Content, plainText, replaceParagraph } from "../lib/document";
 
 type EditorProps = {
   doc: Content;
+  startAt?: number;
   change: (next: Content) => boolean;
   undo?: () => void;
   redo?: () => void;
   onReview: (doc: Content) => void;
 };
 
-export default function Editor({ doc, change, undo, redo, onReview }: EditorProps) {
-  const [active, setActive] = useState(0);
+export default function Editor({ doc, startAt, change, undo, redo, onReview }: EditorProps) {
+  const [active, setActive] = useState(startAt ?? 0);
   const [size, setSize] = useState(19);
   const [serif, setSerif] = useState(true);
   const [align, setAlign] = useState<"left" | "center" | "justify">("left");
   const [focus, setFocus] = useState(false);
   const body = useRef<HTMLDivElement>(null);
-  const pending = useRef<{ index: number; cursor: number } | null>(null);
+  const pending = useRef(startAt === undefined ? null : { index: startAt, cursor: 0 });
   const { paragraphs } = doc;
   const index = Math.min(active, paragraphs.length - 1);
   const count = paragraphs.filter(p => p.reviewed).length;
@@ -58,6 +59,15 @@ export default function Editor({ doc, change, undo, redo, onReview }: EditorProp
     }
     return () => window.removeEventListener("resize", resize);
   }, [paragraphs, size, serif, focus]);
+
+  useEffect(() => {
+    const item = body.current?.closest(".workspace")?.querySelector<HTMLElement>(".item.selected");
+    const list = item?.parentElement;
+    if (item && list) {
+      const top = item.getBoundingClientRect().top - list.getBoundingClientRect().top;
+      if (top < 0 || top + item.offsetHeight > list.clientHeight) list.scrollTop += top;
+    }
+  }, [index]);
 
   useEffect(() => {
     function key(e: KeyboardEvent) {

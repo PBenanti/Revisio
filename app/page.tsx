@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import {
-  CheckCheck, Download, FilePenLine, FolderOpen, History, Moon,
+  CalendarDays, CheckCheck, Download, FilePenLine, FolderOpen, History, Moon,
   PenLine, Pencil, Plus, Sun, Upload,
 } from "lucide-react";
 import { limit, newDraft, plainText, sample, snapshot, splitText, type Content, type Draft } from "../lib/document";
@@ -10,6 +10,8 @@ import { listDrafts, saveDraft } from "../lib/storage";
 import { ExportForm, GoogleForm, GoogleMark, ImportForm, Modal } from "./dialogs";
 import Editor from "./editor";
 import Versions, { dateLabel } from "./history";
+import Planner, { SessionTimer } from "./planner";
+import type { Plan } from "../lib/planning";
 
 const labels = {
   import: "Importa testo", export: "Esporta documento", google: "Connessione Google",
@@ -20,7 +22,8 @@ type Panel = keyof typeof labels;
 export default function Page() {
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [dark, setDark] = useState(false);
-  const [history, setHistory] = useState(false);
+  const [view, setView] = useState<"editor" | "history" | "planner">("editor");
+  const [startAt, setStartAt] = useState<number>();
   const [panel, setPanel] = useState<Panel | null>(null);
   const [busy, setBusy] = useState(false);
   const [token, setToken] = useState("");
@@ -62,10 +65,19 @@ export default function Page() {
     setDrafts(items => [next, ...items.slice(1)]);
   }
 
+  function savePlan(plan?: Plan) {
+    put({ ...snapshot(doc), plan, updated: Date.now() });
+  }
+
+  function edit(index?: number) {
+    setStartAt(index);
+    setView("editor");
+  }
+
   function open(next: Draft) {
     past.current = [];
     future.current = [];
-    setHistory(false);
+    edit();
     setWarning("");
     setDrafts([{ ...snapshot(next), updated: Date.now() }, ...drafts.filter(d => d.id !== next.id).map(d => snapshot(d))]);
     setPanel(null);
@@ -105,8 +117,9 @@ export default function Page() {
       <div className="shell topbar flex items-center">
         <div className="brand flex items-center gap-2.5"><span><PenLine size={21} strokeWidth={2.5} /></span>Revisio</div>
         <nav className="flex items-center">
-          <button aria-current={!history ? "page" : undefined} onClick={() => setHistory(false)}><FilePenLine />Editor</button>
-          <button aria-current={history ? "page" : undefined} onClick={() => { put(snapshot(doc)); setHistory(true); }}><History />Cronologia</button>
+          <button aria-current={view === "editor" ? "page" : undefined} onClick={() => edit()}><FilePenLine />Editor</button>
+          <button aria-current={view === "planner" ? "page" : undefined} onClick={() => { put(snapshot(doc)); setView("planner"); }}><CalendarDays />Pianificazione</button>
+          <button aria-current={view === "history" ? "page" : undefined} onClick={() => { put(snapshot(doc)); setView("history"); }}><History />Cronologia</button>
           <button onClick={() => show("documents")}><FolderOpen />Documenti</button>
         </nav>
         <div className="ml-auto flex items-center gap-3">
@@ -124,7 +137,7 @@ export default function Page() {
         <div className="min-w-0">
           <div className="flex gap-2 items-center">
             <h1 className="truncate" title={doc.title}>{doc.title}</h1>
-            {!history && <button className="icon" title="Rinomina documento" onClick={() => show("rename")}><Pencil size={16} /></button>}
+            {view !== "history" && <button className="icon" title="Rinomina documento" onClick={() => show("rename")}><Pencil size={16} /></button>}
           </div>
           <div className="metadata flex items-center">
             <span className={saved === "error" ? "danger" : ""}>{saved !== "error" && <CheckCheck className="success" size={17} />}{status}</span>
@@ -138,11 +151,13 @@ export default function Page() {
         </div>
       </div>
       {warning && <p role="alert">{warning}</p>}
-      {history ? <Versions versions={doc.versions} restore={v => {
+      {view === "editor" && doc.plan && <SessionTimer plan={doc.plan} save={savePlan} />}
+      {view === "planner" ? <Planner key={doc.id} doc={doc} save={savePlan} edit={edit} /> :
+      view === "history" ? <Versions versions={doc.versions} restore={v => {
         change({ title: v.title, paragraphs: splitText(v.text) }, true);
-        setHistory(false);
+        edit();
       }} /> :
-        <Editor key={doc.id} doc={doc} change={change}
+        <Editor key={doc.id} doc={doc} change={change} startAt={startAt}
           undo={past.current.length ? () => travel(past.current, future.current) : undefined}
           redo={future.current.length ? () => travel(future.current, past.current) : undefined}
           onReview={next => change(next, true)} />}

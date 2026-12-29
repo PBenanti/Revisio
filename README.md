@@ -18,6 +18,15 @@ Apri [http://127.0.0.1:3000](http://127.0.0.1:3000). Usa sempre la stessa origin
 - **Cronologia** conserva fino a 100 versioni locali per documento, raggruppando la digitazione dopo una pausa di 1,5 secondi. Per confrontare, scegli una versione precedente: le eliminazioni sono barrate e le aggiunte sottolineate. Il ripristino crea una nuova versione se il contenuto cambia.
 - **Esporta** scarica un file di testo, copia il contenuto o lo invia a Google Docs. La formattazione a schermo serve solo per la lettura. Cancella i dati del sito solo dopo aver esportato i documenti: cancellandoli si perdono anche le cronologie locali.
 
+## Pianificazione
+
+1. Apri **Pianificazione** e scegli l’inizio in ora locale e la durata complessiva (30 minuti–7 giorni). La durata include le ore non lavorative. Imposta sessioni di 5–120 minuti e una pausa minima di 0–60 minuti.
+2. Seleziona i giorni ammessi ed eventualmente una fascia oraria nella stessa giornata. Il calendario include solo sessioni intere. Se non ce ne sono, amplia la finestra o riduci la durata della sessione.
+3. Premi **Salva piano**. Ogni blocco contiene uno o più paragrafi non vuoti, senza spezzarli. I blocchi si adattano se aggiungi o rimuovi paragrafi. Seleziona una sessione per aprire il primo paragrafo ancora da rivedere. La percentuale dipende dalle conferme nell’editor, non dai minuti trascorsi.
+4. **Avvia timer** in Pianificazione o nell’editor. Il conto alla rovescia continua anche chiudendo la scheda; usa **Sospendi** per conservarne il tempo residuo. A fine sessione puoi avviare la pausa manualmente. Le fasce regolano il calendario, non bloccano l’editor.
+
+Il piano e il timer sono salvati per documento nello stesso browser. Aggiornare il piano reimposta il timer. Rimuoverlo non elimina testo, versioni o conferme. La pianificazione non invia dati a Google e non effettua modifiche automatiche.
+
 ## Attivare Google Docs (facoltativo)
 
 1. Crea o scegli un progetto in [Google Cloud](https://console.cloud.google.com/) e [attiva Google Docs API](https://console.cloud.google.com/apis/library/docs.googleapis.com).

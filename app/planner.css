@@ -1,0 +1,94 @@
+.planner {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 360px;
+  gap: 24px;
+  align-items: start;
+  padding-bottom: 32px;
+}
+.planner h2, .agenda-stats, .session-timer, .slot, .settings .restriction {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.agenda-header { padding: 24px 28px; border-bottom: 1px solid var(--edge); }
+.agenda-stats { justify-content: space-between; margin: 17px 0 9px; color: var(--secondary); }
+.session-timer { padding: 15px 28px; background: var(--focus); border-bottom: 1px solid var(--edge); }
+.session-timer strong { font-weight: 700; font-size: 24px; font-variant-numeric: tabular-nums; }
+.session-timer span { color: var(--secondary); margin-left: 12px; }
+.session-timer .primary { height: 38px; }
+main > .session-timer { border: 1px solid var(--edge); border-radius: 12px; margin-bottom: 15px; padding: 10px 18px; }
+main > .session-timer + .workspace:not(.focus) .paper { height: max(570px, calc(100dvh - 314px)); }
+.schedule { padding: 0 28px 20px; max-height: 55dvh; overflow-y: auto; scrollbar-width: thin; }
+.schedule h3 { font-weight: 650; font-size: 15px; margin: 23px 0 11px; }
+.schedule h3::first-letter { text-transform: uppercase; }
+.slot {
+  text-align: left;
+  width: 100%;
+  padding: 14px 16px;
+  border: 1px solid var(--edge);
+  border-radius: 11px;
+  margin-top: 9px;
+  gap: 18px;
+}
+.slot:disabled { opacity: 1; }
+.slot:hover:enabled, .slot.next-slot { background: var(--focus); border-color: color-mix(in srgb, var(--blue) 45%, var(--edge)); }
+.slot-time { font-variant-numeric: tabular-nums; color: var(--blue); font-weight: 700; }
+.slot-info { flex: 1; min-width: 0; border-left: 2px solid var(--edge); padding-left: 17px; }
+.next-slot .slot-info { border-color: var(--blue); }
+.planner small { font-size: 13px; color: var(--secondary); font-weight: 400; }
+.slot small { display: block; margin-top: 3px; overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
+.plan-notice { padding: 17px 28px; color: var(--secondary); border-top: 1px solid var(--edge); }
+.settings { padding: 23px; display: grid; gap: 17px; min-width: 0; grid-template-columns: minmax(0, 1fr); }
+.settings label, .settings fieldset { display: grid; gap: 6px; font-weight: 600; font-size: 13px; min-width: 0; }
+.settings input:not([type=checkbox]), .settings select {
+  color: var(--body);
+  background: var(--paper);
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+  height: 40px;
+  padding: 0 10px;
+  width: 100%;
+  min-width: 0;
+  font-size: 14px;
+  font-weight: 450;
+  outline-color: var(--blue);
+}
+.start-date label { margin-bottom: 6px; }
+.start-date .secondary { height: 40px; padding: 0 12px; }
+.settings .danger { display: none; }
+.setting-pair { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+.weekdays { margin-top: 7px; display: grid; grid-template-columns: repeat(7, 1fr); gap: 5px; }
+.weekdays button { border-radius: 8px; height: 35px; color: var(--secondary); border: 1px solid var(--edge); }
+.weekdays button[aria-pressed=true] { color: var(--blue); background: var(--highlight); border-color: transparent; }
+.weekdays button:hover { border-color: var(--blue); }
+.restriction { cursor: pointer; }
+.restriction input { accent-color: var(--action); width: 17px; height: 17px; }
+@media (min-width: 851px) and (max-width: 1000px) {
+  .topbar nav { margin-left: 18px; gap: 14px; }
+  .topbar nav button { gap: 5px; font-size: 13px; }
+  .topbar .google { padding-inline: 10px; }
+}
+@media (max-width: 950px) {
+  .planner { grid-template-columns: minmax(0, 1fr) 325px; gap: 14px; }
+  .settings { padding: 18px; }
+}
+@media (max-width: 850px) {
+  .planner { grid-template-columns: minmax(0, 1fr); }
+  .new-plan .settings { order: -1; }
+  .settings .danger { display: block; }
+  main > .session-timer + .workspace:not(.focus) .paper { height: 55dvh; }
+}
+@media (max-width: 650px) {
+  .topbar nav { height: 60px; }
+  .topbar nav button { flex-direction: column; font-size: 12px; gap: 1px; }
+  .agenda-header, .session-timer, .plan-notice { padding: 15px; }
+  .schedule { padding: 0 13px 14px; }
+  .slot { gap: 10px; padding: 10px; }
+  .slot-info { padding-left: 10px; }
+  .session-timer { gap: 5px; }
+  .session-timer > svg { display: none; }
+  .session-timer span { display: block; margin: 0; font-size: 12px; }
+  .session-timer strong { font-size: 20px; }
+  .session-timer .primary { padding-inline: 10px; gap: 5px; font-size: 13px; }
+  .settings input:not([type=checkbox]), .settings select { font-size: 16px; }
+}
