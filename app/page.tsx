@@ -1,0 +1,178 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import {
+  CheckCheck, Download, FilePenLine, FolderOpen, History, Moon,
+  PenLine, Pencil, Plus, Sun, Upload,
+} from "lucide-react";
+import { limit, newDraft, plainText, sample, snapshot, splitText, type Content, type Draft } from "../lib/document";
+import { listDrafts, saveDraft } from "../lib/storage";
+import { ExportForm, GoogleForm, GoogleMark, ImportForm, Modal } from "./dialogs";
+import Editor from "./editor";
+import Versions, { dateLabel } from "./history";
+
+const labels = {
+  import: "Importa testo", export: "Esporta documento", google: "Connessione Google",
+  documents: "Documenti", rename: "Rinomina documento",
+};
+type Panel = keyof typeof labels;
+
+export default function Page() {
+  const [drafts, setDrafts] = useState<Draft[]>([]);
+  const [dark, setDark] = useState(false);
+  const [history, setHistory] = useState(false);
+  const [panel, setPanel] = useState<Panel | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [token, setToken] = useState("");
+  const [fromExport, setFromExport] = useState(false);
+  const [saved, setSaved] = useState<"saving" | "saved" | "error">("saving");
+  const [warning, setWarning] = useState("");
+  const expiration = useRef<number>(0);
+  const past = useRef<Content[]>([]);
+  const future = useRef<Content[]>([]);
+  const doc = drafts[0];
+
+  useEffect(() => {
+    let live = true;
+    try { setDark(localStorage.getItem("revisio-theme") === "dark"); } catch {}
+    listDrafts().then(items => {
+      if (live) setDrafts(items.length ? [snapshot(items[0]), ...items.slice(1)] : [sample()]);
+    }).catch(() => {
+      if (live) { setSaved("error"); setDrafts([sample()]); }
+    });
+    return () => { live = false; clearTimeout(expiration.current); };
+  }, []);
+
+  useEffect(() => {
+    if (!doc) return;
+    let live = true;
+    setSaved("saving");
+    saveDraft(doc).then(() => { if (live) setSaved("saved"); })
+      .catch(() => { if (live) setSaved("error"); });
+    const timer = window.setTimeout(() => {
+      const next = snapshot(doc);
+      if (next !== doc) setDrafts(items => items[0] === doc ? [next, ...items.slice(1)] : items);
+    }, 1500);
+    return () => { live = false; clearTimeout(timer); };
+  }, [doc]);
+
+  if (!doc) return <main className="loading">Apertura dell’editor…</main>;
+
+  function put(next: Draft) {
+    setDrafts(items => [next, ...items.slice(1)]);
+  }
+
+  function open(next: Draft) {
+    past.current = [];
+    future.current = [];
+    setHistory(false);
+    setWarning("");
+    setDrafts([{ ...snapshot(next), updated: Date.now() }, ...drafts.filter(d => d.id !== next.id).map(d => snapshot(d))]);
+    setPanel(null);
+  }
+
+  function change(next: Content, commit = false) {
+    if (next.paragraphs.length > 500 || plainText(next).length > limit) {
+      setWarning("Limite raggiunto: massimo 500 paragrafi e 100.000 caratteri.");
+      return false;
+    }
+    setWarning("");
+    past.current = [...past.current.slice(-79), { title: doc.title, paragraphs: doc.paragraphs }];
+    future.current = [];
+    const updated = { ...doc, ...next, updated: Date.now() };
+    put(commit ? snapshot(updated) : updated);
+    return true;
+  }
+
+  function travel(source: Content[], destination: Content[]) {
+    const next = source.pop();
+    if (!next) return;
+    destination.push({ title: doc.title, paragraphs: doc.paragraphs });
+    put({ ...doc, ...next, updated: Date.now() });
+  }
+
+  function show(next: Panel) {
+    put(snapshot(doc));
+    setPanel(next);
+  }
+
+  const text = plainText(doc);
+  const words = text.match(/\S+/g)?.length ?? 0;
+  const status = saved === "saved" ? "Salvato in locale" : saved === "saving" ? "Salvataggio…" : "Non salvato: esporta una copia";
+
+  return <div className={`app ${dark ? "dark" : ""}`}>
+    <header>
+      <div className="shell topbar flex items-center">
+        <div className="brand flex items-center gap-2.5"><span><PenLine size={21} strokeWidth={2.5} /></span>Revisio</div>
+        <nav className="flex items-center">
+          <button aria-current={!history ? "page" : undefined} onClick={() => setHistory(false)}><FilePenLine />Editor</button>
+          <button aria-current={history ? "page" : undefined} onClick={() => { put(snapshot(doc)); setHistory(true); }}><History />Cronologia</button>
+          <button onClick={() => show("documents")}><FolderOpen />Documenti</button>
+        </nav>
+        <div className="ml-auto flex items-center gap-3">
+          <button className="icon" title={dark ? "Tema chiaro" : "Tema scuro"} onClick={() => {
+            setDark(!dark);
+            try { localStorage.setItem("revisio-theme", dark ? "light" : "dark"); } catch {}
+          }}>{dark ? <Sun /> : <Moon />}</button>
+          <span className="line" />
+          <button className="secondary google" onClick={() => show("google")}><GoogleMark />{token ? "Google connesso" : "Connetti Google"}</button>
+        </div>
+      </div>
+    </header>
+    <main className="shell">
+      <div className="heading flex justify-between items-center">
+        <div className="min-w-0">
+          <div className="flex gap-2 items-center">
+            <h1 className="truncate" title={doc.title}>{doc.title}</h1>
+            {!history && <button className="icon" title="Rinomina documento" onClick={() => show("rename")}><Pencil size={16} /></button>}
+          </div>
+          <div className="metadata flex items-center">
+            <span className={saved === "error" ? "danger" : ""}>{saved !== "error" && <CheckCheck className="success" size={17} />}{status}</span>
+            <span>{words} {words === 1 ? "parola" : "parole"}</span>
+            <span>{Math.max(1, Math.ceil(words / 200))} min di lettura</span>
+          </div>
+        </div>
+        <div className="actions flex gap-3">
+          <button className="secondary" onClick={() => show("import")}><Upload /> Importa testo</button>
+          <button className="primary" onClick={() => show("export")}><Download /> Esporta</button>
+        </div>
+      </div>
+      {warning && <p role="alert">{warning}</p>}
+      {history ? <Versions versions={doc.versions} restore={v => {
+        change({ title: v.title, paragraphs: splitText(v.text) }, true);
+        setHistory(false);
+      }} /> :
+        <Editor key={doc.id} doc={doc} change={change}
+          undo={past.current.length ? () => travel(past.current, future.current) : undefined}
+          redo={future.current.length ? () => travel(future.current, past.current) : undefined}
+          onReview={next => change(next, true)} />}
+    </main>
+    {panel && <Modal key={panel} title={labels[panel]} busy={busy} close={() => { setPanel(null); setFromExport(false); }}>
+      {panel === "import" && <ImportForm open={open} />}
+      {panel === "rename" && <form className="stack" onSubmit={e => {
+        e.preventDefault();
+        const title = String(new FormData(e.currentTarget).get("title")).trim();
+        change({ title: title || "Senza titolo", paragraphs: doc.paragraphs }, true);
+        setPanel(null);
+      }}>
+        <label>Titolo<input name="title" defaultValue={doc.title} maxLength={120} required /></label>
+        <button className="primary">Salva titolo</button>
+      </form>}
+      {panel === "documents" && <>
+        <button className="primary" onClick={() => open(newDraft("", ""))}><Plus /> Nuovo documento</button>
+        {drafts.map(d => <button key={d.id} className={`version ${d.id === doc.id ? "selected" : ""}`} onClick={() => open(d)}>
+          {d.title}<small>{dateLabel(d.updated)}</small>
+        </button>)}
+      </>}
+      {panel === "google" && <GoogleForm token={token} close={() => { setPanel(null); setFromExport(false); }} connect={(access, seconds) => {
+        clearTimeout(expiration.current);
+        setToken(access);
+        if (access) expiration.current = window.setTimeout(() => setToken(""), Math.max(0, seconds - 60) * 1000);
+        setPanel(fromExport && access ? "export" : null);
+        setFromExport(false);
+      }} />}
+      {panel === "export" && <ExportForm doc={doc} token={token} busy={busy} setBusy={setBusy}
+        login={() => { setFromExport(true); setPanel("google"); }} update={google => put({ ...doc, google })} />}
+    </Modal>}
+  </div>;
+}

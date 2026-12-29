@@ -1,0 +1,35 @@
+# Revisio
+
+Editor di testo semplice in italiano, con revisione paragrafo per paragrafo.
+Richiede Node.js 24 o superiore e npm. Dalla cartella del progetto, in PowerShell:
+
+```powershell
+npm.cmd ci
+npm.cmd run dev
+```
+
+Apri [http://127.0.0.1:3000](http://127.0.0.1:3000). Usa sempre la stessa origine e lo stesso profilo del browser per ritrovare i tuoi documenti.
+
+## Uso e conservazione dei dati
+
+- **Importa testo** crea un nuovo documento da testo incollato o da un file UTF-8 `.txt` o `.md`. Il Markdown resta testo semplice. Limiti: 100.000 caratteri UTF-16 e 500 paragrafi.
+- **Documenti** riapre un testo salvato o crea una pagina vuota. Ogni modifica viene salvata in IndexedDB. Non lavorare sulla stessa bozza in più schede contemporaneamente.
+- **Conferma e avanza** (`Ctrl+Invio` o `⌘+Invio`) segna il paragrafo come rivisto. Una nuova modifica annulla la conferma di quel paragrafo.
+- **Cronologia** conserva fino a 100 versioni locali per documento, raggruppando la digitazione dopo una pausa di 1,5 secondi. Per confrontare, scegli una versione precedente: le eliminazioni sono barrate e le aggiunte sottolineate. Il ripristino crea una nuova versione se il contenuto cambia.
+- **Esporta** scarica un file di testo, copia il contenuto o lo invia a Google Docs. La formattazione a schermo serve solo per la lettura. Cancella i dati del sito solo dopo aver esportato i documenti: cancellandoli si perdono anche le cronologie locali.
+
+## Attivare Google Docs (facoltativo)
+
+1. Crea o scegli un progetto in [Google Cloud](https://console.cloud.google.com/) e [attiva Google Docs API](https://console.cloud.google.com/apis/library/docs.googleapis.com).
+2. Configura la schermata di consenso in Google Auth Platform. In modalità di test aggiungi il tuo account agli utenti di prova. L’app richiede solo `https://www.googleapis.com/auth/drive.file`.
+3. In [Client](https://console.cloud.google.com/auth/clients) crea un ID client OAuth di tipo **Applicazione web**. Aggiungi `http://127.0.0.1:3000` alle origini JavaScript autorizzate, senza barra finale. Se usi un’altra origine registrala esattamente, inclusa la porta.
+4. Crea `.env.local` nella cartella del progetto, seguendo `.env.example`. Dopo `NEXT_PUBLIC_GOOGLE_CLIENT_ID=` incolla solo l’ID client che termina con `.apps.googleusercontent.com`. Non inserire segreti client, chiavi private o token.
+5. Riavvia il server (`Ctrl+C`, poi `npm.cmd run dev`). Premi **Connetti Google**, autorizza l’app e scegli **Esporta → Crea in Google Docs**.
+
+Il token di accesso rimane in memoria e si perde al ricaricamento. Per revocare il consenso usa le [connessioni del tuo account Google](https://myaccount.google.com/connections).
+
+L’esportazione è manuale e unidirezionale. La prima crea un documento, le successive possono aggiornarne il testo o collegare una nuova copia. Il nome su Drive non viene modificato dagli aggiornamenti. Revisio usa `requiredRevisionId`: se la revisione non è più valida, ad esempio dopo modifiche online, l’aggiornamento viene rifiutato. Controlla la versione online prima di procedere. Non viene trasferita la cronologia locale.
+
+## Verifica
+
+`npm.cmd test` esegue i test locali con risposte Google simulate. `npm.cmd run build` genera la build di produzione. Per verificare OAuth e le scritture reali occorre un account autorizzato nel progetto configurato.
