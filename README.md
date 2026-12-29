@@ -1,6 +1,6 @@
 # Revisio
 
-Editor di testo semplice in italiano, con revisione paragrafo per paragrafo e scrittura programmata su Google Docs. È una web app installabile, pubblicata su Firebase Hosting: l’accesso Google e la sincronizzazione dei documenti passano da Firebase.
+Editor di testo semplice in italiano, con revisione paragrafo per paragrafo e scrittura programmata su Google Docs. È una web app installabile, pubblicata su Firebase Hosting all’indirizzo [revisio-67f8f.web.app](https://revisio-67f8f.web.app): l’accesso Google e la sincronizzazione dei documenti passano da Firebase.
 
 Per lo sviluppo in locale servono Node.js 24 o superiore e npm. Dalla cartella del progetto, in PowerShell:
 
@@ -59,7 +59,12 @@ Il piano e il timer sono salvati con il documento. Aggiornare il piano reimposta
 
 Revisio può far «scrivere» un testo già pronto in un documento Google a piccoli frammenti, seguendo le sessioni del piano. La cronologia delle versioni del documento mostrerà una stesura graduale che non è mai avvenuta: serve a mostrare, in aula o in un saggio, quanto quella cronologia sia fragile come prova di autorialità, e a mettere alla prova i sistemi di rilevamento. Non usarla per presentare come stesura progressiva un testo che non lo è.
 
-La scrittura è eseguita da un servizio Google Apps Script installato nel tuo account (cartella `apps-script`), attivato ogni minuto dai server di Google: dopo l’avvio il computer può restare spento.
+### Come funziona
+
+- **Accesso e documento.** Revisio si collega al tuo account Google con OAuth (tramite Firebase) e la scrittura opera su un solo documento: quello di cui incolli l’indirizzo o l’ID (`documentId`), oppure uno nuovo creato per l’occasione. Le modifiche passano dall’API di Google Docs (`documents.batchUpdate`).
+- **Coda remota e scheduler.** All’avvio il testo e il piano vengono accodati su un servizio Google Apps Script installato nel tuo account (cartella `apps-script`). Un trigger a tempo lo attiva ogni minuto dai server di Google: dopo l’avvio il computer può restare spento.
+- **Unità e durata.** La bozza già pronta viene divisa in sessioni secondo il piano, su una durata complessiva da 30 minuti a una settimana; dentro ogni sessione il servizio inserisce parole singole o blocchi di parole, fino al numero massimo che indichi.
+- **Pause e fasce orarie.** Tra un inserimento e l’altro passano pause variabili: l’irregolarità del ritmo, le soste tra una raffica e la successiva, le attese a fine frase e a fine capoverso. Le sessioni cadono solo nei giorni e nella fascia oraria scelti nel piano, e fuori da quelle non viene scritto nulla.
 
 ### Installare il servizio (una volta)
 
@@ -77,15 +82,25 @@ Per la scrittura Revisio chiede a Google gli stessi tre ambiti dello script, pi�
 ### Uso
 
 1. Importa il testo, imposta il piano e salvalo. L’inizio non può essere trascorso da più di cinque minuti: usa il pulsante **Ora**.
-2. Regola il ritmo: velocità di battitura, irregolarità, percentuale di refusi poi corretti e di ripensamenti (le ultime parole di una frase cancellate e riscritte). Revisio indica le parole al minuto che ogni sessione richiede e segnala i piani non credibili.
-3. Premi **Avvia scrittura**. Il servizio crea un nuovo documento su Drive e, se richiesto, un foglio con il registro di ogni scrittura (istante, evento, caratteri, posizione), utile come riferimento per i test. La prima scrittura arriva entro un minuto. **Ferma** interrompe la scrittura.
+2. In **Documento di destinazione** incolla l’indirizzo o l’ID del documento Google in cui scrivere; lascia vuoto per crearne uno nuovo. In un documento che contiene già del testo la scrittura comincia in fondo, da un nuovo capoverso.
+3. Regola il ritmo: velocità di battitura, irregolarità, percentuale di refusi poi corretti e di ripensamenti (le ultime parole di una frase cancellate e riscritte), parole per inserimento (1 per parole singole, di più per blocchi di lunghezza variabile). Revisio indica le parole al minuto che ogni sessione richiede e segnala i piani non credibili.
+4. Premi **Avvia scrittura**. Se richiesto, il servizio crea anche un foglio con il registro di ogni scrittura (istante, evento, caratteri, posizione), utile come riferimento per i test. La prima scrittura arriva entro un minuto. **Ferma** interrompe la scrittura.
 
 ### Limiti
 
 - Il servizio scrive una o più parole per volta, non singoli tasti, perché l’API di Google Docs ammette circa una scrittura al secondo per utente. La dimensione delle revisioni è quindi un indizio rilevabile.
+- Il testo viene sempre aggiunto in fondo al documento. Durante la scrittura non modificare il documento a mano: le cancellazioni dei refusi e dei ripensamenti agiscono sulle ultime battute.
 - I ripensamenti riscrivono le stesse parole cancellate. I refusi sono inversioni, doppie e lettere saltate.
 - Il servizio esegue una scrittura per volta: un nuovo avvio interrompe quella in corso. Apps Script limita il tempo giornaliero di esecuzione dei trigger; le pause tra le sessioni non lo consumano.
 - Il testo inviato è quello presente all’avvio. Le modifiche successive nell’editor non raggiungono il documento.
+
+## Struttura del progetto
+
+- `app/` — interfaccia: editor, cronologia, pianificazione, pannello della scrittura programmata (`drip.tsx`), manifest e icone dell’app installabile.
+- `lib/` — logica: documenti e versioni (`document.ts`), piano e timer (`planning.ts`), chiamata al servizio (`drip.ts`), Firebase (`firebase.ts`), fusione dei documenti sincronizzati (`sync.ts`), esportazione (`google.ts`), archivio locale (`storage.ts`).
+- `apps-script/` — il servizio di scrittura da installare in Google Apps Script.
+- `scripts/firebase-setup.sh`, `firebase.json`, `firestore.rules` — pubblicazione e regole di accesso.
+- `public/` — icone e service worker. `tests/` — test eseguiti con `npm test`.
 
 ## Esportare in Google Docs
 

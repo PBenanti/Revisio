@@ -4,7 +4,7 @@ import { useEffect, useState } from "react";
 import { Droplets, ExternalLink, FileText, Play, Square, Table } from "lucide-react";
 import { plainText, type Draft } from "../lib/document";
 import {
-  call, deploymentId, grace, pace, plausible, rhythmDefaults, serviceScope, stints,
+  call, deploymentId, documentId, grace, pace, plausible, rhythmDefaults, serviceScope, stints,
   type Rhythm, type Status,
 } from "../lib/drip";
 import { exportScope, firebase, signIn } from "../lib/firebase";
@@ -23,14 +23,16 @@ type DripProps = {
 
 export default function Drip({ doc, sessions, token, connect, save }: DripProps) {
   const [deployment, setDeployment] = useState("");
-  const [rhythm, setRhythm] = useState<Rhythm>(() => doc.drip?.rhythm ?? rhythmDefaults);
+  const [rhythm, setRhythm] = useState<Rhythm>(() => ({ ...rhythmDefaults, ...doc.drip?.rhythm }));
+  const [target, setTarget] = useState(() => doc.drip?.target ?? "");
   const [log, setLog] = useState(() => doc.drip?.log ?? true);
   const [status, setStatus] = useState<Status>();
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now);
   const [configured, setConfigured] = useState(true);
-  const ready = Boolean(token && deploymentId(deployment));
+  const invalidTarget = Boolean(target.trim()) && !documentId(target);
+  const ready = Boolean(token && deploymentId(deployment)) && !invalidTarget;
 
   useEffect(() => {
     try {
@@ -91,9 +93,9 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
     setError("");
     try {
       const next = await call(token, deployment, action, action === "ferma" ? undefined :
-        { title: doc.title, text: plainText(doc), stints: plan, rhythm, log });
+        { title: doc.title, text: plainText(doc), stints: plan, rhythm, log, docId: documentId(target) || undefined });
       setStatus(next);
-      if (action === "avvia") save(doc.id, { rhythm, log, started: next.started, docId: next.docId, sheetId: next.sheetId });
+      if (action === "avvia") save(doc.id, { rhythm, log, target: target.trim() || undefined, started: next.started, docId: next.docId, sheetId: next.sheetId });
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -126,11 +128,16 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
       {doc.drip.sheetId && <a target="_blank" rel="noreferrer" href={`https://docs.google.com/spreadsheets/d/${encodeURIComponent(doc.drip.sheetId)}/edit`}><Table size={16} />Apri il registro <ExternalLink size={14} /></a>}
     </div>}
 
+    <label>Documento di destinazione
+      <input value={target} placeholder="https://docs.google.com/document/d/… (vuoto: nuovo documento)" onChange={e => setTarget(e.target.value)} />
+    </label>
+    {invalidTarget && <small className="danger">Incolla l’indirizzo o l’ID di un documento Google.</small>}
     <div className="drip-grid">
       <label>Velocità (parole/min)<input min={5} max={65} {...number("speed")} /></label>
       <label>Irregolarità del ritmo<input min={0} max={1.2} step={0.05} {...number("jitter")} /></label>
       <label>Refusi corretti (%)<input min={0} max={30} {...number("typos", 100)} /></label>
       <label>Ripensamenti (%)<input min={0} max={50} {...number("rethinks", 100)} /></label>
+      <label>Parole per inserimento<input min={1} max={12} step={1} {...number("words")} /></label>
     </div>
     <label className="restriction">
       <input type="checkbox" checked={log} onChange={e => setLog(e.target.checked)} />
@@ -157,6 +164,6 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
         </button>}
       {active && token && <button className="secondary" disabled={busy} onClick={() => send("ferma")}><Square />Ferma</button>}
     </div>
-    <small>Viene inviato il testo com’è ora e creato un nuovo documento su Drive. Le modifiche successive nell’editor non raggiungono la scrittura in corso.</small>
+    <small>Il testo, com’è ora, viene accodato sul servizio e aggiunto in fondo al documento indicato; senza destinazione ne viene creato uno nuovo su Drive. Le modifiche successive nell’editor non raggiungono la scrittura in corso.</small>
   </section>;
 }

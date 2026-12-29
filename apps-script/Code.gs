@@ -1,8 +1,9 @@
 /**
  * Revisio — servizio di scrittura programmata (dimostratore didattico).
  *
- * Riceve da Revisio un testo e un piano di sessioni e lo scrive a frammenti in un
- * documento Google, dai server di Google: il computer può restare spento.
+ * Riceve da Revisio un testo e un piano di sessioni, li mette in coda e li scrive a
+ * frammenti (parole singole o blocchi di parole) nel documento Google scelto, o in uno
+ * nuovo, con un trigger a tempo sui server di Google: il computer può restare spento.
  * Serve a mostrare quanto sia fragile la cronologia delle versioni come prova di
  * autorialità. Revisio chiama avvia, ferma e stato con l'API di Apps Script (scripts.run)
  * e l'accesso Google dell'utente: il servizio non ha indirizzi pubblici né chiavi.
@@ -50,7 +51,7 @@ function avvia(req) {
   lock.waitLock(60000);
   try {
     const title = String(req.title || 'Senza titolo').slice(0, 120);
-    const docId = DocumentApp.create(title).getId();
+    const docId = req.docId ? target_(String(req.docId)) : DocumentApp.create(title).getId();
     let sheetId = '';
     if (req.log) {
       const ss = SpreadsheetApp.create(title + ' — registro di scrittura');
@@ -102,8 +103,24 @@ function rhythm_(r) {
   const num = function (x, d, lo, hi) { x = Number(x); return isFinite(x) ? Math.min(hi, Math.max(lo, x)) : d; };
   return {
     speed: num(r.speed, 35, 5, 65), jitter: num(r.jitter, 0.45, 0, 1.2),
-    typos: num(r.typos, 0.04, 0, 0.3), rethinks: num(r.rethinks, 0.05, 0, 0.5)
+    typos: num(r.typos, 0.04, 0, 0.3), rethinks: num(r.rethinks, 0.05, 0, 0.5),
+    words: Math.round(num(r.words, 1, 1, 12))
   };
+}
+
+/** Il documento scelto in Revisio: deve esistere ed essere modificabile dall'utente. */
+function target_(docId) {
+  if (!/^[\w-]{20,}$/.test(docId)) throw new Error('Documento di destinazione non valido.');
+  let doc;
+  try {
+    doc = Docs.Documents.get(docId, { fields: 'documentId,body(content(endIndex))' });
+  } catch (err) {
+    throw new Error('Documento di destinazione non raggiungibile: controlla l’indirizzo e i permessi.');
+  }
+  // Se il documento ha già del testo, la scrittura comincia da un nuovo capoverso.
+  const content = doc.body.content;
+  if (content[content.length - 1].endIndex > 2) insert_(docId, '\n');
+  return docId;
 }
 
 /* ---------- trigger ---------- */
@@ -156,14 +173,19 @@ function run_() {
       if (lead > job.burst && now < s.end) { job.idle = true; note('sosta', 0); continue; }
       const factor = lead < -cps * 15 ? 0.55 : 1;
 
-      // frammento: una o più parole, quante ne servono per rispettare l'intervallo minimo
+      // frammento: una parola o un blocco di parole (fino a r.words), comunque abbastanza lungo
+      // da rispettare l'intervallo minimo fra due scritture
       const least = Math.ceil(cps * MIN_GAP_MS / 1000 / factor);
+      const want = 1 + Math.floor(Math.random() * (r.words || 1));
       let end = job.position;
+      let count = 0;
       word.lastIndex = end;
       while (true) {
         const m = word.exec(text);
         end = m ? Math.min(word.lastIndex, s.to) : s.to;
-        if (end >= s.to || end - job.position >= least || end - job.position >= 80) break;
+        count++;
+        if (end >= s.to || end - job.position >= 160) break;
+        if (count >= want && end - job.position >= least) break;
         if (/[\n.!?]\s*$/.test(text.slice(job.position, end))) break;
       }
       const piece = text.slice(job.position, end);

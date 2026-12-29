@@ -4,7 +4,7 @@ import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { splitText, plainText } from "../lib/document.ts";
 import { defaults, schedule } from "../lib/planning.ts";
-import { call, deploymentId, stints } from "../lib/drip.ts";
+import { call, deploymentId, documentId, stints } from "../lib/drip.ts";
 
 // Esegue apps-script/Code.gs con servizi Google simulati e un orologio virtuale.
 function service(start: number) {
@@ -36,7 +36,10 @@ function service(start: number) {
       openById: () => ({ getSheets: () => [{ getLastRow: () => 1, getRange: () => ({ setValues() {} }) }] }),
     },
     Docs: { Documents: {
-      get: () => ({ body: { content: [{ endIndex: body.length + 1 }] } }),
+      get: (id: string) => {
+        if (id === "documento-inesistente-0000") throw new Error("Requested entity was not found.");
+        return { documentId: id, body: { content: [{ endIndex: body.length + 1 }] } };
+      },
       batchUpdate: (update: { requests: Record<string, any>[] }) => {
         clock += 300;
         writes.push(clock);
@@ -134,4 +137,24 @@ test("chiamata al servizio: scripts.run con il token dell’utente ed errori leg
   assert.deepEqual(JSON.parse(String(calls[0].init.body)), { function: "avvia", parameters: [{ text: "A" }] });
   await assert.rejects(call("token", id, "avvia", {}), /^Error: Il piano inizia nel passato$/);
   await assert.rejects(call("token", id, "stato"), /Sessione scaduta/);
+});
+
+test("servizio: scrive nel documento scelto, anche a blocchi di parole", () => {
+  const target = "1AbCdEfGhIjKlMnOpQrStUvWxYz012345";
+  assert.equal(documentId(`https://docs.google.com/document/d/${target}/edit?tab=t.0`), target);
+  assert.equal(documentId("non è un documento"), "");
+  const s = service(start);
+  assert.throws(() => s.start({ text, stints: plan, docId: "documento-inesistente-0000" }), /non raggiungibile/);
+  assert.throws(() => s.start({ text, stints: plan, docId: "corto" }), /non valido/);
+  assert.equal(s.start({ text, stints: plan, docId: target, rhythm: { words: 8, typos: 0, rethinks: 0 } }).docId, target);
+  let next = start + 40_000;
+  for (let i = 0; i < 400 && JSON.parse(s.props.job).state === "active"; ++i) {
+    s.advance(next);
+    s.tick();
+    next += 60_000 * Math.max(1, Math.ceil((s.now() - next) / 60_000));
+  }
+  assert.equal(s.status().state, "done");
+  assert.equal(s.body(), text + "\n");
+  // blocchi più grandi: molte meno scritture delle parole del testo
+  assert.ok(s.status().counts.writes < text.split(/\s+/).length / 2);
 });

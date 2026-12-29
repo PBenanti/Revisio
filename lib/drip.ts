@@ -5,7 +5,7 @@ import type { Session } from "./planning";
 // apps-script), che lo scrive a frammenti in un documento Google secondo il piano.
 // Revisio lo chiama con l'API di Apps Script e l'accesso OAuth dell'utente.
 
-export type Rhythm = { speed: number; jitter: number; typos: number; rethinks: number };
+export type Rhythm = { speed: number; jitter: number; typos: number; rethinks: number; words: number };
 export type Stint = { start: number; end: number; from: number; to: number };
 export type Status = {
   state: "none" | "active" | "done" | "stopped" | "failed";
@@ -14,7 +14,7 @@ export type Status = {
   error: string; docId: string; sheetId: string;
 };
 
-export const rhythmDefaults: Rhythm = { speed: 35, jitter: 0.45, typos: 0.04, rethinks: 0.05 };
+export const rhythmDefaults: Rhythm = { speed: 35, jitter: 0.45, typos: 0.04, rethinks: 0.05, words: 1 };
 export const plausible = 70; // parole al minuto oltre le quali una stesura non è credibile
 export const grace = 5 * 60_000; // ritardo ammesso sull'inizio del piano
 
@@ -46,6 +46,13 @@ export const serviceScope = [
 export function deploymentId(input: string) {
   const value = input.trim();
   const id = value.match(/\/scripts\/([\w-]+):run/)?.[1] ?? value;
+  return /^[\w-]{20,}$/.test(id) ? id : "";
+}
+
+// Accetta l'indirizzo di un documento Google o il suo ID.
+export function documentId(input: string) {
+  const value = input.trim();
+  const id = value.match(/\/document\/d\/([\w-]+)/)?.[1] ?? value;
   return /^[\w-]{20,}$/.test(id) ? id : "";
 }
 

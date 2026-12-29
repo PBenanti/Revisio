@@ -10,7 +10,7 @@ export type Draft = Content & {
   updated: number;
   plan?: Plan;
   google?: { id: string; revision: string; length: number };
-  drip?: { rhythm: Rhythm; log: boolean; started?: number; docId?: string; sheetId?: string };
+  drip?: { rhythm: Rhythm; log: boolean; target?: string; started?: number; docId?: string; sheetId?: string };
 };
 
 export const limit = 100_000;
