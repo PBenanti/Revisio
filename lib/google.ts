@@ -1,58 +1,6 @@
 import type { Draft } from "./document";
 
-export const clientId = process.env.NEXT_PUBLIC_GOOGLE_CLIENT_ID?.trim();
-export const exportScope = "https://www.googleapis.com/auth/drive.file";
 const api = "https://docs.googleapis.com/v1/documents";
-
-type Token = { access_token: string; expires_in: number; scope?: string; error?: string };
-type Identity = {
-  initTokenClient(options: {
-    client_id: string;
-    scope: string;
-    callback: (token: Token) => void;
-    error_callback: () => void;
-  }): { requestAccessToken(): void };
-};
-
-declare global {
-  interface Window {
-    google?: { accounts: { oauth2: Identity } };
-  }
-}
-
-export function loadIdentity() {
-  return new Promise<void>((resolve, reject) => {
-    if (window.google?.accounts.oauth2) return resolve();
-    const script = document.createElement("script");
-    script.src = "https://accounts.google.com/gsi/client";
-    script.async = true;
-    script.onload = () => resolve();
-    script.onerror = () => {
-      script.remove();
-      reject(new Error("Google non è raggiungibile. Controlla la connessione."));
-    };
-    document.head.append(script);
-  });
-}
-
-export function authorize(scope = exportScope) {
-  return new Promise<Token>((resolve, reject) => {
-    if (!window.google || !clientId) return reject(new Error("OAuth non configurato."));
-    const client = window.google.accounts.oauth2.initTokenClient({
-      client_id: clientId,
-      scope,
-      callback: token => {
-        const granted = token.scope?.split(" ");
-        if (token.error || !token.access_token) reject(new Error("Autorizzazione non concessa."));
-        else if (granted && !scope.split(" ").every(item => granted.includes(item))) {
-          reject(new Error("Autorizzazione incompleta: concedi tutti i permessi richiesti."));
-        } else resolve(token);
-      },
-      error_callback: () => reject(new Error("Accesso annullato o finestra bloccata.")),
-    });
-    client.requestAccessToken();
-  });
-}
 
 async function post(token: string, path: string, body: unknown) {
   const response = await fetch(api + path, {

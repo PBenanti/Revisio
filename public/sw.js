@@ -13,7 +13,8 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
   const { request } = event;
   const url = new URL(request.url);
-  if (request.method !== "GET" || url.origin !== self.location.origin) return;
+  // Le pagine riservate di Firebase (/__/…: configurazione e accesso) non vanno conservate.
+  if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/__/")) return;
   const store = response => {
     if (response.ok) {
       const copy = response.clone();

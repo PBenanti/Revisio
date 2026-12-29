@@ -7,7 +7,7 @@ import {
   call, deploymentId, grace, pace, plausible, rhythmDefaults, serviceScope, stints,
   type Rhythm, type Status,
 } from "../lib/drip";
-import { authorize, clientId, loadIdentity } from "../lib/google";
+import { exportScope, firebase, signIn } from "../lib/firebase";
 import type { Session } from "../lib/planning";
 import { GoogleMark } from "./dialogs";
 
@@ -29,12 +29,17 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now);
+  const [configured, setConfigured] = useState(true);
   const ready = Boolean(token && deploymentId(deployment));
 
   useEffect(() => {
     try {
       setDeployment(localStorage.getItem(storageKey) ?? "");
     } catch {}
+  }, []);
+
+  useEffect(() => {
+    firebase().then(fb => setConfigured(Boolean(fb)));
   }, []);
 
   useEffect(() => {
@@ -72,8 +77,7 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
     setBusy(true);
     setError("");
     try {
-      await loadIdentity();
-      const auth = await authorize(serviceScope);
+      const auth = await signIn(`${exportScope} ${serviceScope}`);
       connect(auth.access_token, auth.expires_in);
     } catch (e) {
       setError((e as Error).message);
@@ -141,13 +145,13 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
       <small>Installa una volta il servizio della cartella <code>apps-script</code> seguendo il README, poi incolla qui l’URL o l’ID del deployment. Non è un segreto: il servizio risponde solo al tuo accesso Google.</small>
     </details>
 
-    {!clientId && <small className="danger">Manca l’ID client OAuth: configura <code>.env.local</code> come indicato nel README.</small>}
+    {!configured && <small className="danger">Firebase non è configurato: apri Revisio dall’indirizzo pubblicato o segui il README.</small>}
     {!token && status && <small>Collega Google per aggiornare lo stato: la scrittura avviata prosegue comunque.</small>}
     {late && !active && <small className="danger">Il piano inizia nel passato: aggiorna l’inizio nelle impostazioni (pulsante «Ora») prima di avviare.</small>}
     {elsewhere && <small className="danger">Il servizio sta già scrivendo un altro documento: un nuovo avvio lo interrompe.</small>}
     {error && <p role="alert">{error}</p>}
     <div className="drip-actions">
-      {!token ? <button className="secondary" disabled={busy || !clientId} onClick={login}><GoogleMark />{busy ? "Accesso in corso…" : "Connetti Google per la scrittura"}</button> :
+      {!token ? <button className="secondary" disabled={busy || !configured} onClick={login}><GoogleMark />{busy ? "Accesso in corso…" : "Connetti Google per la scrittura"}</button> :
         <button className="primary" disabled={busy || !ready || late} onClick={() => send("avvia")}>
           <Play />{busy ? "Attendere…" : active ? "Interrompi e riavvia" : "Avvia scrittura"}
         </button>}

@@ -6,7 +6,9 @@ import {
   Pencil, Plus, Sun, Upload,
 } from "lucide-react";
 import { limit, newDraft, plainText, sample, snapshot, splitText, type Content, type Draft } from "../lib/document";
+import { pushDocument, signOut, watchDocuments, watchUser, type User } from "../lib/firebase";
 import { listDrafts, saveDraft } from "../lib/storage";
+import { merge, sampleId } from "../lib/sync";
 import { ExportForm, GoogleForm, GoogleMark, ImportForm, Modal } from "./dialogs";
 import Editor from "./editor";
 import Versions, { dateLabel } from "./history";
@@ -31,6 +33,9 @@ export default function Page() {
   const [saved, setSaved] = useState<"saving" | "saved" | "error">("saving");
   const [warning, setWarning] = useState("");
   const [serviceToken, setServiceToken] = useState("");
+  const [user, setUser] = useState<User | null>(null);
+  const [cloud, setCloud] = useState<"off" | "on" | "error">("off");
+  const latest = useRef<Draft[]>([]);
   const expiration = useRef<number>(0);
   const serviceExpiration = useRef<number>(0);
   const past = useRef<Content[]>([]);
@@ -60,6 +65,34 @@ export default function Page() {
     }, 1500);
     return () => { live = false; clearTimeout(timer); };
   }, [doc]);
+
+  useEffect(() => { latest.current = drafts; }, [drafts]);
+  useEffect(() => watchUser(setUser), []);
+
+  // Sincronizzazione: parte dopo la lettura dei documenti locali e solo con un utente collegato.
+  const loaded = drafts.length > 0;
+  const uid = user?.uid;
+  useEffect(() => {
+    if (!uid || !loaded) { setCloud("off"); return; }
+    return watchDocuments(uid, documents => {
+      const result = merge(latest.current, documents);
+      if (result.changed.length) {
+        latest.current = result.drafts;
+        setDrafts(result.drafts);
+        for (const draft of result.changed) saveDraft(draft).catch(() => setSaved("error"));
+      }
+      Promise.all(result.upload.map(draft => pushDocument(uid, draft)))
+        .then(() => setCloud("on")).catch(() => setCloud("error"));
+    }, () => setCloud("error"));
+  }, [uid, loaded]);
+
+  useEffect(() => {
+    if (!uid || !doc || (doc.id === sampleId && doc.versions.length <= 1)) return;
+    const timer = window.setTimeout(() => {
+      pushDocument(uid, doc).then(() => setCloud("on")).catch(() => setCloud("error"));
+    }, 2000);
+    return () => clearTimeout(timer);
+  }, [uid, doc]);
 
   if (!doc) return <main className="loading">Apertura dell’editor…</main>;
 
@@ -146,7 +179,7 @@ export default function Page() {
             try { localStorage.setItem("revisio-theme", dark ? "light" : "dark"); } catch {}
           }}>{dark ? <Sun /> : <Moon />}</button>
           <span className="line" />
-          <button className="secondary google" onClick={() => show("google")}><GoogleMark />{token ? "Google connesso" : "Connetti Google"}</button>
+          <button className="secondary google" onClick={() => show("google")}><GoogleMark />{user ? "Google connesso" : "Connetti Google"}</button>
         </div>
       </div>
     </header>
@@ -159,6 +192,7 @@ export default function Page() {
           </div>
           <div className="metadata flex items-center">
             <span className={saved === "error" ? "danger" : ""}>{saved !== "error" && <CheckCheck className="success" size={17} />}{status}</span>
+            {cloud !== "off" && <span className={cloud === "error" ? "danger" : ""}>{cloud === "on" ? "Sincronizzato" : "Sincronizzazione non riuscita"}</span>}
             <span>{words} {words === 1 ? "parola" : "parole"}</span>
             <span>{Math.max(1, Math.ceil(words / 200))} min di lettura</span>
           </div>
@@ -198,9 +232,10 @@ export default function Page() {
           {d.title}<small>{dateLabel(d.updated)}</small>
         </button>)}
       </>}
-      {panel === "google" && <GoogleForm token={token} close={() => { setPanel(null); setFromExport(false); }} connect={(access, seconds) => {
+      {panel === "google" && <GoogleForm token={token} user={user} close={() => { setPanel(null); setFromExport(false); }} connect={(access, seconds) => {
         clearTimeout(expiration.current);
         setToken(access);
+        if (!access) { connectService("", 0); void signOut(); }
         if (access) expiration.current = window.setTimeout(() => setToken(""), Math.max(0, seconds - 60) * 1000);
         setPanel(fromExport && access ? "export" : null);
         setFromExport(false);

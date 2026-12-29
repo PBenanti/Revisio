@@ -5,13 +5,14 @@
   "scripts": {
     "dev": "next dev --hostname 127.0.0.1",
     "build": "next build",
-    "start": "next start --hostname 127.0.0.1",
+    "deploy": "next build && npx -y firebase-tools deploy --only hosting",
     "test": "node --experimental-strip-types --test tests/*.test.mts"
   },
   "dependencies": {
     "@fontsource-variable/dm-sans": "latest",
     "@fontsource-variable/source-serif-4": "latest",
     "diff": "latest",
+    "firebase": "^13.5.1",
     "lucide-react": "latest",
     "next": "16.5.3",
     "react": "19.3.1",

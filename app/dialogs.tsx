@@ -3,7 +3,8 @@
 import { useEffect, useRef, useState } from "react";
 import { Copy, Download, ExternalLink, FileText, Plus, Upload, X } from "lucide-react";
 import { limit, newDraft, plainText, type Draft } from "../lib/document";
-import { authorize, clientId, loadIdentity, publish } from "../lib/google";
+import { firebase, signIn, type User } from "../lib/firebase";
+import { publish } from "../lib/google";
 
 export function GoogleMark() {
   return <svg viewBox="0 0 24 24" width="18" height="18" aria-hidden>
@@ -80,40 +81,38 @@ export function ImportForm({ open }: { open: (draft: Draft) => void }) {
   </form>;
 }
 
-export function GoogleForm({ token, connect, close }: {
-  token: string; connect: (token: string, seconds: number) => void; close: () => void;
+export function GoogleForm({ token, user, connect, close }: {
+  token: string; user: User | null; connect: (token: string, seconds: number) => void; close: () => void;
 }) {
-  const [ready, setReady] = useState(false);
+  const [ready, setReady] = useState<boolean>();
   const [error, setError] = useState("");
   const [waiting, setWaiting] = useState(false);
   useEffect(() => {
-    if (clientId && !token) loadIdentity().then(() => setReady(true)).catch(e => setError(e.message));
-  }, [token]);
-  if (!clientId) return <>
-    <p>Per collegare Google serve un ID client OAuth. I documenti restano disponibili in locale.</p>
-    <ol className="list-decimal pl-5 space-y-2">
-      <li>Attiva Google Docs API nella <a href="https://console.cloud.google.com/apis/library/docs.googleapis.com" target="_blank" rel="noreferrer">console Google Cloud</a>.</li>
-      <li>Crea un client OAuth di tipo «Applicazione web» con origine JavaScript <code>{window.location.origin}</code>.</li>
-      <li>In <code>.env.local</code> imposta <code>NEXT_PUBLIC_GOOGLE_CLIENT_ID</code> e riavvia Next.js.</li>
-    </ol>
+    firebase().then(fb => setReady(Boolean(fb)));
+  }, []);
+  if (ready === false) return <>
+    <p>L’accesso Google e la sincronizzazione passano da Firebase, che qui non è configurato. I documenti restano disponibili in locale.</p>
+    <p>Apri Revisio dall’indirizzo pubblicato su Firebase Hosting oppure, per lo sviluppo in locale, imposta <code>NEXT_PUBLIC_FIREBASE_CONFIG</code> in <code>.env.local</code> come indicato nel README.</p>
     <button className="primary" onClick={close}>Ho capito</button>
   </>;
   return <>
-    <p>Revisio può gestire solo i file creati o aperti con l’app. Il testo viene inviato a Google solo quando lo esporti. La sessione termina al ricaricamento.</p>
+    {user ? <p>Accesso come <strong>{user.email}</strong>. I documenti si sincronizzano tra i tuoi dispositivi; la cronologia delle versioni resta su ciascuno.</p> :
+      <p>Con l’accesso Google i documenti si sincronizzano tra i tuoi dispositivi e puoi esportarli in Google Docs. Revisio può gestire solo i file creati con l’app.</p>}
+    {user && !token && <p>L’autorizzazione per Google Docs dura circa un’ora: rinnovala per esportare.</p>}
     {error && <p role="alert">{error}</p>}
-    {token ? <button className="secondary" onClick={() => { connect("", 0); close(); }}>Disconnetti da questa sessione</button> :
-      <button className="secondary" disabled={!ready || waiting} onClick={async () => {
-        setWaiting(true);
-        setError("");
-        try {
-          const auth = await authorize();
-          connect(auth.access_token, auth.expires_in);
-        } catch (e) {
-          setError((e as Error).message);
-        } finally {
-          setWaiting(false);
-        }
-      }}><GoogleMark />{waiting ? "Accesso in corso…" : "Continua con Google"}</button>}
+    {!token && <button className="secondary" disabled={!ready || waiting} onClick={async () => {
+      setWaiting(true);
+      setError("");
+      try {
+        const auth = await signIn();
+        connect(auth.access_token, auth.expires_in);
+      } catch (e) {
+        setError((e as Error).message);
+      } finally {
+        setWaiting(false);
+      }
+    }}><GoogleMark />{waiting ? "Accesso in corso…" : user ? "Rinnova l’autorizzazione" : "Continua con Google"}</button>}
+    {user && <button className="secondary" onClick={() => { connect("", 0); close(); }}>Esci da Google su questo dispositivo</button>}
   </>;
 }
 

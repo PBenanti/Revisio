@@ -54,8 +54,9 @@ export function newDraft(title: string, text: string): Draft {
   });
 }
 
-export function sample() {
-  return newDraft("L’arte di rallentare", `Viviamo in un mondo che ci chiede di essere sempre più veloci. Rispondiamo ai messaggi mentre camminiamo, ascoltiamo podcast mentre cuciniamo e pianifichiamo la giornata di domani prima ancora che finisca quella di oggi.
+export function sample(): Draft {
+  // Id fisso: con la sincronizzazione l’esempio non si moltiplica a ogni nuovo dispositivo.
+  return { ...newDraft("L’arte di rallentare", `Viviamo in un mondo che ci chiede di essere sempre più veloci. Rispondiamo ai messaggi mentre camminiamo, ascoltiamo podcast mentre cuciniamo e pianifichiamo la giornata di domani prima ancora che finisca quella di oggi.
 
 Eppure, c’è qualcosa di prezioso che rischiamo di perdere in questa corsa continua: la capacità di prestare attenzione a ciò che abbiamo davanti.
 
@@ -65,5 +66,5 @@ La prima volta che ho provato a cambiare ritmo, ho iniziato dalla colazione. Per
 
 Con il tempo, quelle piccole pause sono diventate parte della mia giornata. Ho riscoperto il piacere di leggere qualche pagina senza interruzioni, di fare una passeggiata senza una meta precisa e di ascoltare una persona senza preparare già la risposta.
 
-Forse è proprio da qui che possiamo cominciare: da un momento qualunque, vissuto fino in fondo.`);
+Forse è proprio da qui che possiamo cominciare: da un momento qualunque, vissuto fino in fondo.`), id: "esempio" };
 }

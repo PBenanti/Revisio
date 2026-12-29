@@ -1,0 +1,14 @@
+rules_version = '2';
+
+// Ogni utente legge e scrive soltanto i propri documenti, e solo se il suo indirizzo è
+// nell'elenco. scripts/firebase-setup.sh sostituisce EMAIL_AUTORIZZATA con il tuo indirizzo.
+service cloud.firestore {
+  match /databases/{database}/documents {
+    match /users/{uid}/documents/{document} {
+      allow read, write: if request.auth != null
+        && request.auth.uid == uid
+        && request.auth.token.email_verified
+        && request.auth.token.email in ["EMAIL_AUTORIZZATA"];
+    }
+  }
+}

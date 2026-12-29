@@ -1,9 +1,8 @@
 import type { NextConfig } from "next";
 
-// La pubblicazione su GitHub Pages (variabile PAGES) genera un sito statico nella cartella out,
-// servito sotto il percorso del repository; in locale nulla cambia.
+// Revisio è un sito statico (cartella out), pubblicato su Firebase Hosting.
 const config: NextConfig = {
-  ...(process.env.PAGES ? { output: "export" as const, basePath: process.env.NEXT_PUBLIC_BASE_PATH || undefined } : {}),
+  output: "export",
   devIndicators: false,
   turbopack: { root: process.cwd() },
 };
