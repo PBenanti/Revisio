@@ -22,13 +22,13 @@ self.addEventListener("fetch", event => {
     return response;
   };
   // I file di build hanno un nome che cambia a ogni versione: la copia salvata è sempre valida.
-  if (url.pathname.startsWith("/_next/static/")) {
+  if (url.pathname.includes("/_next/static/")) {
     event.respondWith(caches.match(request).then(hit => hit ?? fetch(request).then(store)));
     return;
   }
   // Tutto il resto: prima la rete, per ricevere gli aggiornamenti; la copia solo se la rete manca.
   event.respondWith(fetch(request).then(store).catch(async () => {
-    const hit = await caches.match(request) ?? (request.mode === "navigate" ? await caches.match("/") : undefined);
+    const hit = await caches.match(request) ?? (request.mode === "navigate" ? await caches.match(self.registration.scope) : undefined);
     return hit ?? Response.error();
   }));
 });

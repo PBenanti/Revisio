@@ -3,7 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import {
   CalendarDays, CheckCheck, Download, FilePenLine, FolderOpen, History, Moon,
-  PenLine, Pencil, Plus, Sun, Upload,
+  Pencil, Plus, Sun, Upload,
 } from "lucide-react";
 import { limit, newDraft, plainText, sample, snapshot, splitText, type Content, type Draft } from "../lib/document";
 import { listDrafts, saveDraft } from "../lib/storage";
@@ -128,7 +128,12 @@ export default function Page() {
   return <div className={`app ${dark ? "dark" : ""}`}>
     <header>
       <div className="shell topbar flex items-center">
-        <div className="brand flex items-center gap-2.5"><span><PenLine size={21} strokeWidth={2.5} /></span>Revisio</div>
+        <div className="brand flex items-center gap-2.5"><span><svg viewBox="0 0 512 512" width="35" height="35" fill="#fff" aria-hidden>
+          <rect x="112" y="236" width="288" height="34" rx="17" />
+          <rect x="112" y="304" width="288" height="34" rx="17" opacity=".72" />
+          <rect x="112" y="372" width="150" height="34" rx="17" opacity=".5" />
+          <path d="M318,347.3 C332.3,369.4 344,383.7 344,398 A26,26 0 1 1 292,398 C292,383.7 303.7,369.4 318,347.3Z" />
+        </svg></span>Revisio</div>
         <nav className="flex items-center">
           <button aria-current={view === "editor" ? "page" : undefined} onClick={() => edit()}><FilePenLine />Editor</button>
           <button aria-current={view === "planner" ? "page" : undefined} onClick={() => { put(snapshot(doc)); setView("planner"); }}><CalendarDays />Pianificazione</button>

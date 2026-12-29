@@ -21,6 +21,16 @@ npm.cmd run start
 
 Apri [http://127.0.0.1:3000](http://127.0.0.1:3000) in Chrome o Edge e scegli **Installa Revisio** nella barra degli indirizzi. L’app si apre in una finestra propria, con la sua icona. Dopo la prima apertura l’interfaccia resta disponibile anche a server fermo o senza rete; per ricevere gli aggiornamenti e per usare Google il server deve essere avviato. I documenti restano legati all’origine `127.0.0.1:3000` e a questo profilo del browser.
 
+## Pubblicazione online
+
+A ogni aggiornamento di `main` il flusso `.github/workflows/pages.yml` esegue i test e pubblica Revisio su GitHub Pages come sito statico, installabile anche da telefono. Da fare una volta:
+
+1. Nel repository, **Settings → Pages → Source**: scegli **GitHub Actions**. Il sito è pubblico anche se il repository è privato; con un repository privato Pages richiede un piano GitHub a pagamento.
+2. In **Settings → Secrets and variables → Actions → Variables** crea `GOOGLE_CLIENT_ID` con l’ID client OAuth.
+3. Nel client OAuth aggiungi `https://pbenanti.github.io` alle origini JavaScript autorizzate.
+
+L’indirizzo sarà `https://pbenanti.github.io/Revisio/`. I documenti restano nel browser in cui vengono scritti: la versione online e quella locale non li condividono.
+
 ## Uso e conservazione dei dati
 
 - **Importa testo** crea un nuovo documento da testo incollato o da un file UTF-8 `.txt` o `.md`. Il Markdown resta testo semplice. Limiti: 100.000 caratteri UTF-16 e 500 paragrafi.
