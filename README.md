@@ -10,6 +10,17 @@ npm.cmd run dev
 
 Apri [http://127.0.0.1:3000](http://127.0.0.1:3000). Usa sempre la stessa origine e lo stesso profilo del browser per ritrovare i tuoi documenti.
 
+## Installare l’app
+
+Revisio è una web app installabile. Per installarla usa la build di produzione:
+
+```powershell
+npm.cmd run build
+npm.cmd run start
+```
+
+Apri [http://127.0.0.1:3000](http://127.0.0.1:3000) in Chrome o Edge e scegli **Installa Revisio** nella barra degli indirizzi. L’app si apre in una finestra propria, con la sua icona. Dopo la prima apertura l’interfaccia resta disponibile anche a server fermo o senza rete; per ricevere gli aggiornamenti e per usare Google il server deve essere avviato. I documenti restano legati all’origine `127.0.0.1:3000` e a questo profilo del browser.
+
 ## Uso e conservazione dei dati
 
 - **Importa testo** crea un nuovo documento da testo incollato o da un file UTF-8 `.txt` o `.md`. Il Markdown resta testo semplice. Limiti: 100.000 caratteri UTF-16 e 500 paragrafi.

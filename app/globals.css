@@ -6,22 +6,22 @@ body {
   -webkit-font-smoothing: antialiased;
 }
 .app, .loading {
-  --bg: #f5f7fb;
+  --bg: #f3f5f8;
   --paper: #fff;
-  --ink: #182338;
-  --body: #293449;
-  --secondary: #59667c;
-  --muted: #67758b;
-  --edge: #dfe5ef;
-  --blue: #345ee8;
+  --ink: #1a2433;
+  --body: #2c3848;
+  --secondary: #5a6678;
+  --muted: #6b7789;
+  --edge: #dde2ea;
+  --blue: #2f5d9e;
   --on-blue: #fff;
-  --action: #345ee8;
-  --action-hover: #244ccd;
-  --highlight: #eef3ff;
-  --focus: #f2f6ff;
-  --track: #e9edf5;
-  --green: #15825f;
-  --danger: #ba3546;
+  --action: #2f5d9e;
+  --action-hover: #244b82;
+  --highlight: #e9eff7;
+  --focus: #f0f4f9;
+  --track: #e6eaf0;
+  --green: #1f7a5c;
+  --danger: #b23a48;
   min-height: 100dvh;
   color: var(--ink);
   background: var(--bg);
@@ -29,19 +29,19 @@ body {
 }
 .app.dark {
   color-scheme: dark;
-  --bg: #111620;
-  --paper: #1b2331;
-  --ink: #f2f5ff;
-  --body: #e2e8f8;
-  --secondary: #b5c2d8;
-  --muted: #aab7d0;
-  --edge: #333e52;
-  --blue: #90acff;
-  --highlight: #283b62;
-  --focus: #23314e;
-  --track: #35415a;
-  --green: #6ee6bd;
-  --danger: #ff9aa7;
+  --bg: #12161c;
+  --paper: #1b212a;
+  --ink: #eef1f6;
+  --body: #dde3ec;
+  --secondary: #aeb9c8;
+  --muted: #a3aebd;
+  --edge: #323b48;
+  --blue: #8fb3e3;
+  --highlight: #263448;
+  --focus: #212c3b;
+  --track: #343e4c;
+  --green: #74d9b6;
+  --danger: #f29aa5;
 }
 .loading { display: grid; place-items: center; }
 .shell { width: min(1220px, 91%); margin-inline: auto; }
@@ -49,14 +49,14 @@ header { background: var(--paper); border-bottom: 1px solid var(--edge); }
 .topbar { height: 74px; }
 .brand { font-weight: 790; font-size: 23px; letter-spacing: -1.1px; }
 .brand span {
-  background: linear-gradient(140deg, #527dff, #294ddb);
+  background: linear-gradient(140deg, #4a7bbd, #27497f);
   display: grid;
   place-items: center;
   color: white;
   width: 35px;
   height: 35px;
   border-radius: 11px;
-  box-shadow: 0 2px 4px #294ddb24;
+  box-shadow: 0 2px 4px #27497f24;
 }
 button, select { cursor: pointer; }
 button { transition: background-color .15s, color .15s, border-color .15s; }
@@ -99,7 +99,7 @@ nav svg, .primary svg, .secondary svg, .icon svg { width: 18px; height: 18px; st
   flex-shrink: 0;
   box-shadow: 0 1px 2px #1823380a;
 }
-.primary { color: var(--on-blue); background: var(--action); box-shadow: 0 2px 4px #345ee820; }
+.primary { color: var(--on-blue); background: var(--action); box-shadow: 0 2px 4px #2f5d9e20; }
 .primary:hover:not(:disabled) { background: var(--action-hover); }
 .secondary { background: var(--paper); color: var(--body); border: 1px solid var(--edge); }
 .google { height: 39px; padding-inline: 15px; }
@@ -170,7 +170,7 @@ progress::-webkit-progress-value { background: var(--blue); border-radius: 6px; 
 .number { display: grid; place-items: center; flex-shrink: 0; width: 26px; height: 26px; background: var(--bg); border-radius: 7px; color: var(--secondary); font-weight: 650; font-size: 13px; }
 .selected .number { background: var(--action); color: white; }
 .check { width: 43px; height: 100%; display: grid; place-items: center; color: var(--green); }
-.check span { width: 17px; height: 17px; border: 1.5px solid #aebacf; border-radius: 50%; }
+.check span { width: 17px; height: 17px; border: 1.5px solid #aeb8c6; border-radius: 50%; }
 .check:hover span, .selected .check span { border-color: var(--blue); }
 .review-actions { padding: 19px 22px 12px; border-top: 1px solid var(--edge); }
 .review-actions .success { padding: 12px 0; font-weight: 650; }
@@ -186,7 +186,7 @@ progress::-webkit-progress-value { background: var(--blue); border-radius: 6px; 
 del { color: var(--danger); background: #ee59651c; }
 ins { color: var(--green); background: #3bca9626; }
 dialog { margin: auto; width: min(480px, 94%); background: var(--paper); color: var(--ink); border-radius: 17px; border: 1px solid var(--edge); box-shadow: 0 22px 100px #10173040; }
-dialog::backdrop { background: #0b163d57; backdrop-filter: blur(3px); }
+dialog::backdrop { background: #101a2957; backdrop-filter: blur(3px); }
 .modal-body, .stack { display: flex; flex-direction: column; gap: 16px; }
 .modal-body { padding: 25px; }
 .modal-body h2 { font-size: 21px; }
