@@ -5,7 +5,7 @@ import vm from "node:vm";
 import { splitText, plainText } from "../lib/document.ts";
 import { defaults, localDateTime, schedule } from "../lib/planning.ts";
 import { defaults as models, locate, propose } from "../lib/alter.ts";
-import { apply, call, deploymentId, documentId, profiles, shift, stints, type Event } from "../lib/drip.ts";
+import { apply, busiest, call, deploymentId, documentId, profiles, shift, stints, type Event } from "../lib/drip.ts";
 
 // Esegue apps-script/Code.gs con servizi Google simulati e un orologio virtuale.
 function service(start: number, initial = "\n") {
@@ -25,14 +25,19 @@ function service(start: number, initial = "\n") {
     deleteProperty: (k: string) => { delete props[k]; },
   };
   const rows: unknown[][] = [];
-  const sheet = {
+  const table = (rows: unknown[][]) => ({
     appendRow: (row: unknown[]) => { rows.push(row); },
     getLastRow: () => rows.length,
     getRange: (row: number, _column: number, count: number) => ({
-      setValues: (values: unknown[][]) => { values.forEach((value, i) => { rows[row - 1 + i] = value; }); },
+      setNumberFormat() {},
+      // come Fogli: ciò che comincia con = diventa una formula, e il testo non torna più
+      setValues: (values: unknown[][]) => { values.forEach((value, i) => { rows[row - 1 + i] = value.map(cell => String(cell).startsWith("=") ? "#ERROR!" : cell); }); },
       getValues: () => rows.slice(row - 1, row - 1 + count),
     }),
-  };
+  });
+  const sheet = table(rows);
+  const cells: unknown[][] = [];
+  const book = { getSheets: () => [sheet], getId: () => "sheet", insertSheet: () => table(cells), getSheetByName: (name: string) => name === "testo" && cells.length ? table(cells) : null };
   const context = vm.createContext({
     Date: FakeDate, Math, JSON, RegExp, String, Number, Object, Array, isFinite,
     PropertiesService: { getScriptProperties: () => store },
@@ -42,8 +47,9 @@ function service(start: number, initial = "\n") {
     ScriptApp: { getProjectTriggers: () => [], deleteTrigger() {}, newTrigger: () => ({ timeBased: () => ({ everyMinutes: () => ({ create() {} }) }) }) },
     DocumentApp: { create: () => ({ getId: () => "doc" }) },
     SpreadsheetApp: {
-      create: () => ({ getSheets: () => [sheet], getId: () => "sheet" }),
-      openById: () => ({ getSheets: () => [sheet] }),
+      create: () => { cells.length = 0; return book; },
+      openById: () => book,
+      flush() {},
     },
     Docs: { Documents: {
       get: (id: string) => {
@@ -67,7 +73,7 @@ function service(start: number, initial = "\n") {
   });
   vm.runInContext(readFileSync(new URL("../apps-script/Code.gs", import.meta.url), "utf8"), context);
   return {
-    props, writes,
+    props, writes, cells,
     start: (request: object) => context.avvia(request),
     stop: () => context.ferma(),
     resume: (request: object) => context.riprendi(request),
@@ -322,7 +328,7 @@ test("servizio: «Prossimo gesto adesso» scrive subito, anche durante una pausa
   const once = s.body();
   s.forward();
   assert.ok(s.body().length > once.length);
-  assert.equal(s.status().version, 4);
+  assert.equal(s.status().version, 5);
   s.stop();
   assert.throws(() => s.forward(), /Nessuna scrittura/);
 });
@@ -348,4 +354,29 @@ test("servizio: una dimostrazione di dieci minuti a ritmo uniforme non fa soste 
   assert.ok(s.now() - start < 14 * 60_000, "finisce entro pochi minuti dalla fine della sessione");
   // gesti frequenti: in media uno ogni pochi secondi
   assert.ok(kinds.length > 10 * 60 / 8);
+});
+
+test("servizio: un testo oltre 100.000 caratteri sta nel foglio del registro e torna identico", () => {
+  // I confini dei pezzi cadono su «=» e su uno spazio: i casi che Fogli altererebbe senza i segni di chiusura.
+  const words = "parola ".repeat(16_000).split("");
+  words[40_000] = "="; words[80_000] = " "; words[79_999] = " ";
+  const long = words.join("").trimEnd() + ".";
+  assert.ok(long.length > 100_000);
+  const s = service(start);
+  const one = [{ start: start + 60_000, end: start + 3 * 3_600_000, from: 0, to: long.length }];
+  assert.equal(s.start({ title: "Lungo", text: long, stints: one, rhythm: { speed: 65, words: 12, typos: 0, rethinks: 0, steady: true } }).state, "active");
+  assert.equal(s.props.chunks, undefined);                       // nulla nelle proprietà
+  assert.equal(s.cells.length, Math.ceil(long.length / 40_000));
+  assert.ok(s.cells.every(row => String(row[0]).startsWith("‹") && String(row[0]).endsWith("›")));
+  for (let i = 1; i <= 5; ++i) { s.advance(start + 60_000 * i + 40_000); s.tick(); }
+  const written = s.body().slice(0, -1);
+  assert.ok(written.length > 300 && long.startsWith(written));
+  assert.throws(() => service(start).start({ text: "a".repeat(600_001), stints: one }), /600\.000/);
+});
+
+test("piano: il giorno più carico, per il limite giornaliero di Apps Script", () => {
+  const day = new Date(2027, 0, 11, 9).getTime(), hour = 3_600_000;
+  assert.equal(busiest([]), 0);
+  assert.equal(busiest([{ start: day, end: day + hour, from: 0, to: 1 }, { start: day + 2 * hour, end: day + 2.5 * hour, from: 1, to: 2 },
+    { start: day + 24 * hour, end: day + 24.5 * hour, from: 2, to: 3 }]), 90);
 });

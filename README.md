@@ -46,7 +46,7 @@ In **Impostazioni** si trovano anche l’indirizzo del servizio di scrittura, co
 
 ## Uso e conservazione dei dati
 
-- **Importa testo** crea un nuovo documento da testo incollato, da un file Word `.docx` o da un file UTF-8 `.txt` o `.md`. Di un `.docx` viene letto il solo testo, capoverso per capoverso, nel browser: formattazione, numeri degli elenchi, note a piè di pagina e immagini non passano, e il testo cancellato nelle revisioni resta fuori. **Crea e programma la scrittura** apre subito il percorso della scrittura programmata. Il Markdown resta testo semplice. Limiti: 100.000 caratteri UTF-16 e 500 paragrafi.
+- **Importa testo** crea un nuovo documento da testo incollato, da un file Word `.docx` o da un file UTF-8 `.txt` o `.md`. Di un `.docx` viene letto il solo testo, capoverso per capoverso, nel browser: formattazione, numeri degli elenchi, note a piè di pagina e immagini non passano, e il testo cancellato nelle revisioni resta fuori. **Crea e programma la scrittura** apre subito il percorso della scrittura programmata. Il Markdown resta testo semplice. Limiti: 600.000 caratteri UTF-16 e 3.000 paragrafi.
 - **Testi** mostra il testo aperto in tre schede: **Testo** (l’editor), **Versioni locali** e **Revisione**. **Tutti i testi** porta all’elenco, da cui si riapre un testo salvato o se ne crea uno nuovo. Ogni modifica viene salvata in IndexedDB e, con l’accesso Google, in Firestore. Non lavorare sulla stessa bozza in più schede contemporaneamente.
 - Nella scheda **Revisione**, **Conferma e avanza** (`Ctrl+Invio` o `⌘+Invio`) segna il paragrafo come rivisto. Una nuova modifica annulla la conferma di quel paragrafo.
 - **Versioni locali** conserva fino a 100 versioni per testo (da non confondere con la cronologia delle versioni di Google Docs), raggruppando la digitazione dopo una pausa di 1,5 secondi. Per confrontare, scegli una versione precedente: le eliminazioni sono barrate e le aggiunte sottolineate. Il ripristino crea una nuova versione se il contenuto cambia.
@@ -131,7 +131,8 @@ Puoi chiudere Revisio a scrittura avviata: prosegue dai server di Google.
 - Con Claude o Gemini il testo viene inviato dal browser ad Anthropic o a Google, a consumo sulla tua chiave. La chiave resta nel `localStorage` di quel browser: non viene sincronizzata né inviata al servizio di scrittura.
 - La revisione di fine sessione usa le posizioni nel documento: se il documento viene modificato a mano durante la scrittura, le correzioni finiscono nel punto sbagliato.
 - Se il servizio non dà segnali da più di cinque minuti mentre una scrittura risulta attiva, Revisio lo segnala: di solito basta fermare e riprendere.
-- Il servizio esegue una scrittura per volta: un nuovo avvio interrompe quella in corso. Apps Script limita il tempo giornaliero di esecuzione dei trigger; le pause tra le sessioni non lo consumano.
+- Il servizio esegue una scrittura per volta: un nuovo avvio interrompe quella in corso. Apps Script limita il tempo giornaliero di esecuzione dei trigger a circa 90 minuti con un account Google personale e a 6 ore con un account Workspace; le pause tra le sessioni non lo consumano. Il passo **Tempi** avvisa quando il giorno più carico del piano supera questi valori: oltre il limite la scrittura si ferma fino al giorno dopo.
+- Un testo può arrivare a 600.000 caratteri. Fino a 100.000 il servizio lo conserva nelle proprie proprietà; oltre, in un secondo foglio (`testo`) del registro di scrittura, e lo rilegge subito per verificare che sia identico. Non cancellare quel foglio a scrittura in corso.
 - Il testo inviato è quello presente all’avvio. Le modifiche successive nell’editor non raggiungono il documento.
 
 ## Struttura del progetto

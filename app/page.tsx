@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import {
   ArrowLeft, BookOpen, CheckCheck, Download, FileText, Pencil, Plus, Presentation, Settings as Cog, Timer, Upload,
 } from "lucide-react";
-import { limit, newDraft, plainText, sample, snapshot, splitText, type Content, type Draft } from "../lib/document";
+import { limit, newDraft, paragraphLimit, plainText, sample, snapshot, splitText, type Content, type Draft } from "../lib/document";
 import { driveScope } from "../lib/drive";
 import { serviceScope } from "../lib/drip";
 import { exportScope, pushDocument, signIn, signOut, watchDocuments, watchUser, type User } from "../lib/firebase";
@@ -180,8 +180,8 @@ export default function Page() {
   }
 
   function change(next: Content, commit = false) {
-    if (next.paragraphs.length > 500 || plainText(next).length > limit) {
-      setWarning("Limite raggiunto: massimo 500 paragrafi e 100.000 caratteri.");
+    if (next.paragraphs.length > paragraphLimit || plainText(next).length > limit) {
+      setWarning("Limite raggiunto: massimo 3.000 paragrafi e 600.000 caratteri.");
       return false;
     }
     setWarning("");

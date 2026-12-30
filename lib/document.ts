@@ -18,7 +18,8 @@ export type Draft = Content & {
   };
 };
 
-export const limit = 100_000;
+export const limit = 600_000;       // caratteri: come il servizio di scrittura
+export const paragraphLimit = 3000;
 
 export function splitText(input: string): Paragraph[] {
   const parts = input.replace(/\r\n?/g, "\n").split(/(\n+)/);

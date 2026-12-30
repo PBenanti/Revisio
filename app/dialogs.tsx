@@ -2,7 +2,7 @@
 
 import { useEffect, useRef, useState } from "react";
 import { Copy, Download, ExternalLink, FileText, Plus, Upload, X } from "lucide-react";
-import { limit, newDraft, plainText, type Draft } from "../lib/document";
+import { limit, newDraft, paragraphLimit, plainText, type Draft } from "../lib/document";
 import { readDocx } from "../lib/docx";
 import { publish } from "../lib/google";
 
@@ -41,7 +41,7 @@ export function ImportForm({ open }: { open: (draft: Draft, section?: "scrittura
   const [error, setError] = useState("");
   const [reading, setReading] = useState(false);
   const [note, setNote] = useState("");
-  const invalid = text.length > limit || text.split(/\n+/).length > 500;
+  const invalid = text.length > limit || text.split(/\n+/).length > paragraphLimit;
 
   async function read(file: File) {
     setError("");
@@ -51,7 +51,7 @@ export function ImportForm({ open }: { open: (draft: Draft, section?: "scrittura
       return;
     }
     if (!/\.(txt|md|docx)$/i.test(file.name) || file.size > (word ? 25_000_000 : limit * 4)) {
-      setError("Scegli un file .docx, .txt o .md di massimo 100.000 caratteri.");
+      setError("Scegli un file .docx, .txt o .md di massimo 600.000 caratteri.");
       return;
     }
     setReading(true);
@@ -85,7 +85,7 @@ export function ImportForm({ open }: { open: (draft: Draft, section?: "scrittura
     </label>
     <label>Titolo<input maxLength={120} value={title} onChange={e => setTitle(e.target.value)} placeholder="Senza titolo" /></label>
     <label>Testo<textarea value={text} onChange={e => setText(e.target.value)} rows={6} placeholder="Incolla il testo qui…" /></label>
-    {(invalid || error) && <p role="alert">{invalid ? "Massimo 100.000 caratteri e 500 paragrafi." : error}</p>}
+    {(invalid || error) && <p role="alert">{invalid ? "Massimo 600.000 caratteri e 3.000 paragrafi." : error}</p>}
     {note && <small>{note}</small>}
     <div className="flex flex-wrap gap-3">
       <button className="primary" disabled={!text.trim() || invalid || reading}><Plus />Crea documento</button>

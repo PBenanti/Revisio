@@ -8,7 +8,7 @@ import {
 import { locate, propose, quota, type Edit, type Proposal, type Provider } from "../lib/alter";
 import { plainText, splitText, type Draft } from "../lib/document";
 import {
-  apply, call, deploymentId, documentId, events as readEvents, grace, pace, plausible, profiles,
+  apply, busiest, call, dailyBudget, deploymentId, documentId, events as readEvents, grace, pace, plausible, profiles,
   serviceVersion, shift, stints, type Event, type Profile, type Rhythm, type Status,
 } from "../lib/drip";
 import { defaults, localDateTime, schedule, type Settings } from "../lib/planning";
@@ -385,6 +385,8 @@ export default function Writing({ doc, token, login, go, save }: WritingProps) {
           {result.error ? <small className="danger">{result.error}</small> : <>
             <Timeline plan={plan} labels />
             <small>{plan.length} {plan.length === 1 ? "sessione" : "sessioni"}, dalle {dayTime.format(plan[0].start)} alle {dayTime.format(plan[plan.length - 1].end)}. Ritmo richiesto: {Math.round(Math.min(...paces))}{Math.round(Math.max(...paces)) !== Math.round(Math.min(...paces)) ? `–${Math.round(Math.max(...paces))}` : ""} parole al minuto.</small>
+            {busiest(plan) > dailyBudget.personal && <small className={busiest(plan) > dailyBudget.workspace ? "danger" : ""}>
+              Nel giorno più carico il piano prevede {Math.floor(busiest(plan) / 60)} ore e {busiest(plan) % 60} minuti di scrittura. Apps Script concede al servizio circa 90 minuti al giorno con un account Google personale e 6 ore con un account Workspace: oltre, la scrittura si ferma fino al giorno dopo. Distribuisci le sessioni su più giorni.</small>}
             {Math.max(...paces) > plausible && <small className="danger">Una sessione richiede {Math.round(Math.max(...paces))} parole al minuto: una stesura così rapida non è credibile. Allunga la durata o le sessioni.</small>}
           </>}
         </section>}

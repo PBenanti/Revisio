@@ -11,9 +11,12 @@
 
 const BUDGET_MS = 50000;  // lavoro massimo per ogni esecuzione del trigger (una al minuto)
 const MIN_GAP_MS = 1250;  // distanza minima fra due scritture: l'API Docs ne ammette circa una al secondo
+const LIMIT = 600000;    // caratteri: Google Docs ne ammette poco più di un milione per documento
+const IN_PROPERTIES = 100000; // oltre, il testo va nel foglio del registro: le proprietà hanno 500 KB in tutto
+const CELL = 40000;       // caratteri per cella (limite: 50.000)
 const CHUNK = 2500;       // caratteri per proprietà (limite: 9 KB per valore)
 const MAX_DELAY_MS = 30000; // nessuna attesa può superare il lavoro di un'esecuzione
-const VERSION = 4;         // versione del servizio: Revisio avvisa quando Code.gs va aggiornato
+const VERSION = 5;         // versione del servizio: Revisio avvisa quando Code.gs va aggiornato
 const NAP_MS = 2000;       // le attese sono spezzate, per rispondere presto a «Prossimo gesto adesso»
 const UNSUPPORTED = /[\u0000-\u0008\u000c-\u001f\ue000-\uf8ff]/;
 
@@ -32,7 +35,7 @@ function avvia(req) {
   req = req || {};
   const text = String(req.text || '').replace(/\r\n?/g, '\n');
   if (!text.trim()) throw new Error('Manca il testo.');
-  if (text.length > 100000) throw new Error('Testo troppo lungo (massimo 100.000 caratteri).');
+  if (text.length > LIMIT) throw new Error('Testo troppo lungo (massimo 600.000 caratteri).');
   // Docs elimina questi caratteri: rifiutarli mantiene esatte le posizioni nel documento.
   if (UNSUPPORTED.test(text)) throw new Error('Il testo contiene caratteri non supportati da Google Docs.');
   const now = Date.now();
@@ -52,10 +55,13 @@ function avvia(req) {
     ss.getSheets()[0].appendRow(['millisecondi', 'istante', 'evento', 'posizione', 'cancellati', 'testo']);
     const sheetId = ss.getId();
     clearText_(P);
-    const n = Math.ceil(text.length / CHUNK);
-    const map = { chunks: String(n) };
-    for (let i = 0; i < n; i++) map['t' + i] = text.substr(i * CHUNK, CHUNK);
-    P.setProperties(map);
+    if (text.length > IN_PROPERTIES) storeInSheet_(ss, text);
+    else {
+      const n = Math.ceil(text.length / CHUNK);
+      const map = { chunks: String(n) };
+      for (let i = 0; i < n; i++) map['t' + i] = text.substr(i * CHUNK, CHUNK);
+      P.setProperties(map);
+    }
     const job = {
       state: 'active', docId: docId, sheetId: sheetId, rhythm: rhythm_(req.rhythm), length: text.length,
       started: now, stint: 0, position: 0, idle: false, burst: between_(120, 500),
@@ -256,7 +262,7 @@ function run_(once) {
   const P = PropertiesService.getScriptProperties();
   const job = readJob_(P);
   if (!job || job.state !== 'active') { removeTriggers_(); return; }
-  const text = readText_(P);
+  const text = readText_(P, job);
   const r = job.rhythm;
   const began = Date.now();
   job.beat = began;
@@ -532,8 +538,29 @@ function putBig_(P, name, text) {
   P.setProperties(map);
 }
 
-function readText_(P) {
+// Un testo lungo sta nel secondo foglio del registro, a pezzi, una cella per pezzo. Ogni pezzo è chiuso
+// tra due segni: così Fogli non lo scambia per una formula o un numero e non ne tocca gli spazi.
+function storeInSheet_(ss, text) {
+  const sheet = ss.insertSheet('testo');
+  const rows = [];
+  for (let i = 0; i < text.length; i += CELL) rows.push(['‹' + text.substr(i, CELL) + '›']);
+  const range = sheet.getRange(1, 1, rows.length, 1);
+  range.setNumberFormat('@');
+  range.setValues(rows);
+  SpreadsheetApp.flush();
+  // Si rilegge subito: le posizioni nel documento valgono solo se il testo è tornato identico.
+  if (sheetText_(ss) !== text) throw new Error('Il testo non è stato conservato intatto nel registro. Riprova; se si ripete, dividi il testo.');
+}
+
+function sheetText_(ss) {
+  const sheet = ss.getSheetByName('testo');
+  if (!sheet) return '';
+  return sheet.getRange(1, 1, sheet.getLastRow(), 1).getValues().map(function (row) { return String(row[0]).slice(1, -1); }).join('');
+}
+
+function readText_(P, job) {
   const all = P.getProperties();
+  if (!Number(all.chunks || 0) && job && job.length > IN_PROPERTIES) return sheetText_(SpreadsheetApp.openById(job.sheetId));
   let text = '';
   for (let i = 0; i < Number(all.chunks || 0); i++) text += all['t' + i] || '';
   return text;

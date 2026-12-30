@@ -29,7 +29,7 @@ export const profiles = {
 export type Profile = keyof typeof profiles;
 
 // Versione di apps-script/Code.gs che questa app si aspetta.
-export const serviceVersion = 4;
+export const serviceVersion = 5;
 
 // Un evento della scrittura: [millisecondi, tipo, posizione, caratteri cancellati, testo inserito].
 export type Event = [number, string, number, number, string];
@@ -59,6 +59,20 @@ export function stints(sessions: Session[], paragraphs: Paragraph[]): Stint[] {
 // Parole al minuto necessarie per chiudere il blocco nella sessione (5,5 caratteri per parola).
 export function pace(stint: Stint) {
   return (stint.to - stint.from) / 5.5 / ((stint.end - stint.start) / 60_000);
+}
+
+// Apps Script concede ai trigger un tempo di esecuzione al giorno: circa 90 minuti agli account
+// personali, 6 ore a quelli Workspace. Durante una sessione il servizio lavora quasi senza sosta.
+export const dailyBudget = { personal: 90, workspace: 360 };
+
+/** Minuti di scrittura nel giorno più carico del piano. */
+export function busiest(plan: Stint[]) {
+  const days = new Map<string, number>();
+  for (const stint of plan) {
+    const day = new Date(stint.start).toDateString();
+    days.set(day, (days.get(day) ?? 0) + (stint.end - stint.start) / 60_000);
+  }
+  return Math.round(Math.max(0, ...days.values()));
 }
 
 // Lo script usa questi permessi: il token deve comprenderli tutti perché scripts.run lo accetti.
