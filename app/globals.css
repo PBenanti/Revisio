@@ -118,7 +118,6 @@ body {
 .choices { display: flex; flex-wrap: wrap; gap: 8px; }
 .choices button { min-height: 40px; padding: 0 16px; border-radius: 999px; border: 1px solid var(--edge); background: var(--paper); color: var(--body); font-weight: 550; }
 .choices button[aria-checked=true] { border: 2px solid var(--blue); background: var(--highlight); color: var(--blue); font-weight: 650; }
-.soon { max-width: 720px; }
 .brand { font-weight: 790; font-size: 23px; letter-spacing: -1.1px; }
 .brand span {
   background: linear-gradient(140deg, #4a7bbd, #27497f);

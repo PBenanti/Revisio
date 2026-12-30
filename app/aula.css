@@ -28,7 +28,7 @@
 .aula-button.strong { background: var(--a-strong); border-color: var(--a-strong); color: var(--a-on-strong); }
 .aula-button.icon-only { min-width: 44px; padding: 0 10px; }
 .aula button:focus-visible, .aula input:focus-visible { outline: 2px solid var(--a-accent); outline-offset: 2px; }
-.aula-body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); gap: 20px; min-height: 0; }
+.aula-body { flex: 1; display: grid; grid-template-columns: minmax(0, 1fr) minmax(300px, 400px); gap: 20px; min-height: 0; grid-template-rows: minmax(0, 1fr); }
 .aula-doc { display: flex; flex-direction: column; gap: 14px; min-width: 0; min-height: 0; background: #ffffff; color: #111822; border-radius: 12px; padding: 22px clamp(18px, 3vw, 44px) 18px; border: 1px solid var(--a-line); }
 .aula-caption { display: flex; justify-content: space-between; gap: 12px; font-size: 12px; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: #4a5668; }
 .aula-page { flex: 1; min-height: 200px; overflow-y: auto; font-family: Arial, Helvetica, sans-serif; line-height: 1.6; white-space: pre-wrap; overflow-wrap: anywhere; }
@@ -54,7 +54,9 @@
 .aula-bar input[type=range] { flex: 1 1 160px; accent-color: #1f4f8f; height: 28px; }
 .aula-count { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .aula-speeds { display: flex; gap: 6px; }
-.aula-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.aula-side { display: flex; flex-direction: column; gap: 16px; min-width: 0; min-height: 0; overflow-y: auto; }
+.aula-card { flex: none; }
+.aula-card.aula-feed { flex: 1 1 auto; min-height: 150px; overflow: hidden; }
 .aula-card { background: var(--a-card); border: 1px solid var(--a-line); border-radius: 12px; padding: 18px; display: flex; flex-direction: column; gap: 12px; }
 .aula-card h2 { font-size: 16px; font-weight: 680; }
 .aula-compare { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
@@ -64,7 +66,7 @@
 .aula-numbers { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
 .aula-numbers strong { display: block; font-size: 26px; font-variant-numeric: tabular-nums; }
 .aula-numbers small { color: var(--a-soft); font-size: 12px; line-height: 1.3; display: block; }
-.aula-feed ol { margin: 0; padding: 0; list-style: none; }
+.aula-feed ol { margin: 0; padding: 0; list-style: none; overflow-y: auto; min-height: 0; }
 .aula-feed li { display: grid; grid-template-columns: 64px 118px minmax(0, 1fr); gap: 8px; align-items: baseline; padding: 8px 0; border-bottom: 1px solid var(--a-line); overflow-wrap: anywhere; }
 .aula-feed li:last-child { border: 0; }
 .aula-feed time { color: var(--a-soft); font-size: 13px; font-variant-numeric: tabular-nums; }
@@ -85,6 +87,8 @@
   .aula-body { display: flex; flex-direction: column; flex: none; }
   .aula-doc { flex: none; }
   .aula-page { flex: none; height: 46vh; min-height: 220px; }
+  .aula-side { overflow: visible; }
+  .aula-card.aula-feed { flex: none; overflow: visible; }
   .aula-numbers { grid-template-columns: repeat(4, minmax(0, 1fr)); }
   .aula-title span { font-size: 13px; }
 }

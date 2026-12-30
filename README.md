@@ -36,7 +36,7 @@ Apri l’indirizzo pubblicato in Chrome o Edge e scegli **Installa Revisio** nel
 
 ## Accesso Google e sincronizzazione
 
-L’app ha cinque sezioni, nella barra laterale (in basso su telefono): **Testi**, **Scrittura programmata**, **Aula**, **Guida** e **Impostazioni**. La Guida è in preparazione.
+L’app ha cinque sezioni, nella barra laterale (in basso su telefono): **Testi**, **Scrittura programmata**, **Aula**, **Guida** e **Impostazioni**. La **Guida** spiega l’app in sei capitoli, con le schermate numerate di ogni passo: su computer si può aprire in una finestra separata, da tenere accanto all’app; su telefono si legge un capitolo per volta.
 
 L’accesso a Google si fa in **Impostazioni → Account Google**, ed è uno solo per tutta l’app. Da quel momento i testi si sincronizzano in Firestore tra i dispositivi su cui accedi con lo stesso account: vince la modifica più recente, quindi non lavorare sulla stessa bozza su due dispositivi insieme. La cronologia delle versioni non viene sincronizzata e resta su ciascun dispositivo. Il testo di esempio viene caricato solo dopo che lo hai modificato.
 
@@ -136,7 +136,7 @@ Puoi chiudere Revisio a scrittura avviata: prosegue dai server di Google.
 
 ## Struttura del progetto
 
-- `app/` — interfaccia: struttura e navigazione (`page.tsx`), editor, versioni locali, calendario e tempi (`planner.tsx`), percorso guidato e Monitor della scrittura programmata (`writing.tsx`), vista per l’aula (`aula.tsx`), impostazioni (`settings.tsx`), manifest e icone dell’app installabile.
+- `app/` — interfaccia: struttura e navigazione (`page.tsx`), editor, versioni locali, calendario e tempi (`planner.tsx`), percorso guidato e Monitor della scrittura programmata (`writing.tsx`), vista per l’aula (`aula.tsx`), guida illustrata (`guide.tsx`, immagini in `public/guida`), impostazioni (`settings.tsx`), manifest e icone dell’app installabile.
 - `lib/` — logica: documenti e versioni (`document.ts`), piano e timer (`planning.ts`), chiamata al servizio (`drip.ts`), alterazioni con Claude o Gemini (`alter.ts`), ricostruzione del documento dagli eventi (`replay.ts`), Firebase (`firebase.ts`), fusione dei documenti sincronizzati (`sync.ts`), esportazione (`google.ts`), impostazioni del browser (`settings.ts`), archivio locale (`storage.ts`).
 - `apps-script/` — il servizio di scrittura da installare in Google Apps Script.
 - `scripts/firebase-setup.sh`, `firebase.json`, `firestore.rules` — pubblicazione e regole di accesso.
@@ -147,6 +147,18 @@ Puoi chiudere Revisio a scrittura avviata: prosegue dai server di Google.
 L’esportazione usa l’ambito `drive.file` e agisce soltanto sui file creati con l’app. Per revocare il consenso usa le [connessioni del tuo account Google](https://myaccount.google.com/connections).
 
 L’esportazione è manuale e unidirezionale. La prima crea un documento, le successive possono aggiornarne il testo o collegare una nuova copia. Il nome su Drive non viene modificato dagli aggiornamenti. Revisio usa `requiredRevisionId`: se la revisione non è più valida, ad esempio dopo modifiche online, l’aggiornamento viene rifiutato. Controlla la versione online prima di procedere. Non viene trasferita la cronologia locale.
+
+## Aggiornare le schermate della Guida
+
+Le immagini della Guida vengono dall’app in esecuzione, con Google, il servizio e il modello simulati: nessun dato reale vi entra. Quando l’interfaccia cambia si rigenerano, insieme alle posizioni dei numeri (`app/guide-shots.json`). Servono Playwright per Python e Chrome.
+
+```
+NEXT_PUBLIC_TEST_TOKEN=prova npm run build
+python3 -m http.server 3000 --bind 127.0.0.1 -d out &
+python3 scripts/guida-schermate.py
+```
+
+Poi si ricompila senza la variabile di prova, che serve solo a questo script.
 
 ## Verifica
 

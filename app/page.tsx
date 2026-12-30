@@ -14,6 +14,7 @@ import { merge, sampleId } from "../lib/sync";
 import { ExportForm, ImportForm, Modal } from "./dialogs";
 import Aula from "./aula";
 import Editor from "./editor";
+import Guide from "./guide";
 import Versions, { dateLabel } from "./history";
 import Planner, { SessionTimer } from "./planner";
 import Settings from "./settings";
@@ -38,6 +39,8 @@ export default function Page() {
   const [theme, setTheme] = useState<Theme>("system");
   const [systemDark, setSystemDark] = useState(false);
   const [section, setSection] = useState<Section>("testi");
+  const [alone, setAlone] = useState(false); // la Guida aperta in una finestra a parte
+  useEffect(() => { setAlone(new URLSearchParams(location.search).has("guida")); }, []);
   const [listing, setListing] = useState(false);
   const [tab, setTab] = useState<Tab>("testo");
   const [choosing, setChoosing] = useState(false);
@@ -113,6 +116,7 @@ export default function Page() {
     return () => clearTimeout(timer);
   }, [uid, doc]);
 
+  if (alone) return <Guide alone />;
   if (!doc) return <main className="loading">Apertura di Revisio…</main>;
 
   function put(next: Draft) {
@@ -316,14 +320,7 @@ export default function Page() {
 
       {section === "aula" && <Aula token={token} texts={drafts.map(d => ({ title: d.title, started: d.drip?.started }))} login={login} go={go} />}
 
-      {section === "guida" && <>
-        <div className="heading"><h1>Guida</h1></div>
-        <section className="card panel soon">
-          <h2><BookOpen className="accent" size={20} />In arrivo</h2>
-          <p>La guida illustrata, con le schermate di ogni passo, arriverà a interfaccia stabile. Nel frattempo l’installazione e l’uso sono descritti nel file README del progetto.</p>
-          <p><a target="_blank" rel="noreferrer" href="https://github.com/PBenanti/Revisio#readme">Apri il README</a></p>
-        </section>
-      </>}
+      {section === "guida" && <Guide />}
 
       {section === "impostazioni" && <>
         <div className="heading"><h1>Impostazioni</h1></div>
