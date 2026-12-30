@@ -1,0 +1,27 @@
+/* Selettore di Google Drive: percorso, cartelle, documenti e le azioni sui file. */
+.drive { display: grid; gap: 10px; border: 1px solid var(--edge); border-radius: 11px; padding: 12px; }
+.drive-top { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 14px; }
+.crumbs { display: flex; flex-wrap: wrap; align-items: center; gap: 2px 4px; font-size: 14px; min-width: 0; }
+.crumbs span { display: inline-flex; align-items: center; gap: 4px; min-width: 0; }
+.crumbs strong, .crumbs .link { overflow-wrap: anywhere; }
+.drive .small { min-height: 36px; padding: 0 12px; font-size: 13.5px; display: inline-flex; align-items: center; gap: 6px; border-radius: 9px; }
+.drive-search { height: 40px; }
+.drive ul { margin: 0; padding: 0; list-style: none; max-height: 320px; overflow-y: auto; }
+.drive li { border-radius: 8px; }
+.drive li.open { background: var(--focus); }
+.drive-row { display: flex; align-items: center; gap: 2px; }
+.drive-item { flex: 1; min-width: 0; display: flex; align-items: center; gap: 10px; min-height: 44px; padding: 8px; border-radius: 8px; color: var(--body); text-align: left; }
+.drive-item:not(:disabled):hover, .drive-item[aria-pressed=true] { background: var(--highlight); }
+.drive-item:disabled { cursor: default; }
+.drive-item span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
+.drive-item small { flex: none; }
+.drive-row .icon { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 8px; color: var(--secondary); }
+.drive-row .icon:hover, .drive-row .icon[aria-expanded=true] { background: var(--highlight); color: var(--ink); }
+.drive-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 18px; padding: 4px 10px 10px 35px; font-size: 14px; }
+.drive-actions .link { display: inline-flex; align-items: center; gap: 5px; min-height: 32px; }
+.drive-actions .danger { color: var(--danger); }
+.drive-line { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 12px; padding: 4px 0; }
+.drive-line input { flex: 1 1 200px; height: 40px; }
+.drive-move { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 8px 14px; padding: 10px 12px; border-radius: 9px; background: var(--highlight); font-size: 14px; }
+.drive-move > span { display: inline-flex; align-items: center; gap: 12px; }
+.drive-empty { color: var(--secondary); font-size: 14px; margin: 0; }

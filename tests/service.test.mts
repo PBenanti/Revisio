@@ -5,7 +5,7 @@ import vm from "node:vm";
 import { splitText, plainText } from "../lib/document.ts";
 import { defaults, localDateTime, schedule } from "../lib/planning.ts";
 import { defaults as models, locate, propose } from "../lib/alter.ts";
-import { apply, call, deploymentId, documentId, listDocuments, profiles, shift, stints, type Event } from "../lib/drip.ts";
+import { apply, call, deploymentId, documentId, profiles, shift, stints, type Event } from "../lib/drip.ts";
 
 // Esegue apps-script/Code.gs con servizi Google simulati e un orologio virtuale.
 function service(start: number, initial = "\n") {
@@ -268,19 +268,6 @@ test("servizio: una scrittura fermata riprende dal punto raggiunto, nello stesso
   assert.equal(s.status().resumable, false);
   assert.equal(s.body(), text + "\n");
   assert.throws(() => s.resume({ stints: again }), /già completata/);
-});
-
-test("elenco dei documenti: cerca solo i documenti Google, i più recenti per primi", async t => {
-  const calls: string[] = [];
-  t.mock.method(globalThis, "fetch", async (url: string) => {
-    calls.push(url);
-    return calls.length === 1 ? Response.json({ files: [{ id: "a", name: "Saggio", modifiedTime: "2026-12-01T10:00:00Z" }] }) : new Response(null, { status: 403 });
-  });
-  assert.equal((await listDocuments("token", "l'etica")).length, 1);
-  const query = new URL(calls[0]).searchParams;
-  assert.match(query.get("q")!, /mimeType = 'application\/vnd\.google-apps\.document' and trashed = false and name contains 'l\\'etica'/);
-  assert.equal(query.get("orderBy"), "modifiedTime desc");
-  await assert.rejects(listDocuments("token", ""), /API di Google Drive/);
 });
 
 test("servizio: gli eventi registrati ricostruiscono il documento, anche a pezzi e con molte alterazioni", () => {

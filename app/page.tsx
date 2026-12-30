@@ -5,7 +5,8 @@ import {
   ArrowLeft, BookOpen, CheckCheck, Download, FileText, Pencil, Plus, Presentation, Settings as Cog, Timer, Upload,
 } from "lucide-react";
 import { limit, newDraft, plainText, sample, snapshot, splitText, type Content, type Draft } from "../lib/document";
-import { driveScope, serviceScope } from "../lib/drip";
+import { driveScope } from "../lib/drive";
+import { serviceScope } from "../lib/drip";
 import { exportScope, pushDocument, signIn, signOut, watchDocuments, watchUser, type User } from "../lib/firebase";
 import type { Plan } from "../lib/planning";
 import { readTheme, writeTheme, type Theme } from "../lib/settings";

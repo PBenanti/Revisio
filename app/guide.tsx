@@ -78,11 +78,13 @@ const chapters: { title: string; lead: string; body: ReactNode }[] = [
       <p>È il testo aperto in quel momento, già finito. Il servizio riceve quello presente all’avvio: le modifiche fatte dopo non arrivano al documento.</p>
       <h3>2. Destinazione</h3>
       <Figure name="destinazione" alt="Il passo Destinazione" keys={[
-        <><strong>I passi.</strong> Quelli completati hanno la spunta; si può tornare indietro in ogni momento.</>,
-        <><strong>Nuovo o esistente.</strong> Revisio può creare il documento, oppure scrivere in uno che hai già.</>,
-        <><strong>I tuoi documenti.</strong> Dal più recente, con ricerca per titolo. In alternativa incolla l’indirizzo.</>,
+        <><strong>Nuovo o esistente.</strong> Un documento nuovo nasce nella cartella aperta in quel momento; uno esistente si sceglie dall’elenco.</>,
+        <><strong>Percorso e nuova cartella.</strong> Le voci del percorso riportano alle cartelle superiori. La ricerca per titolo attraversa tutto Drive.</>,
+        <><strong>Cartelle, documenti e fogli.</strong> Un clic apre la cartella o sceglie il documento. I fogli, come i registri di scrittura, si possono solo gestire.</>,
+        <><strong>Le azioni.</strong> Dai tre puntini: rinomina, sposta, cestina, apri in Google. Per spostare, apri la cartella di destinazione e premi «Sposta qui».</>,
         <><strong>Riepilogo.</strong> Testo, documento, inizio, durata e profilo, con la striscia delle sessioni.</>,
       ]} caption="In un documento che contiene già del testo la scrittura comincia in fondo, da un nuovo capoverso." />
+      <p>«Cestina» sposta nel cestino di Drive, da cui si può ripristinare: Revisio non elimina nulla in modo definitivo. Se il documento nuovo viene creato in una cartella, anche il registro di scrittura finisce lì.</p>
       <h3>3. Tempi</h3>
       <Figure name="tempi" alt="Il passo Tempi" keys={[
         <><strong>Subito o programmata.</strong> Con «Avvia subito» la prima scrittura arriva entro un minuto.</>,
@@ -175,6 +177,7 @@ const chapters: { title: string; lead: string; body: ReactNode }[] = [
       </ul>
       <h3>I limiti d’uso</h3>
       <ul className="points">
+        <li>Per gestire cartelle e file Revisio chiede a Google l’accesso completo a Drive. Lo usa solo per ciò che fai nel selettore.</li>
         <li>Il permesso verso Google scade dopo circa un’ora: per vedere lo stato o dare comandi va rinnovato. La scrittura prosegue comunque.</li>
         <li>Apps Script limita il tempo giornaliero di esecuzione degli attivatori. Le pause tra le sessioni non lo consumano.</li>
         <li>Con Claude o Gemini il testo viene inviato dal browser al fornitore del modello, a consumo sulla tua chiave.</li>

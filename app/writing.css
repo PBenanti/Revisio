@@ -39,11 +39,6 @@
 .sliders label > span { display: flex; justify-content: space-between; gap: 10px; }
 .sliders em { font-style: normal; font-weight: 450; color: var(--secondary); }
 .sliders input[type=range] { accent-color: var(--action); height: 24px; padding: 0; border: 0; }
-.picker { display: grid; gap: 8px; border: 1px solid var(--edge); border-radius: 11px; padding: 12px; }
-.picker ul { margin: 0; padding: 0; list-style: none; max-height: 260px; overflow-y: auto; }
-.picker li button { display: flex; align-items: center; gap: 10px; width: 100%; min-height: 44px; padding: 8px; border-radius: 8px; color: var(--body); text-align: left; }
-.picker li button:hover, .picker li button[aria-pressed=true] { background: var(--highlight); }
-.picker li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .edit-list { margin: 0; padding: 0; list-style: none; max-height: 300px; overflow-y: auto; display: grid; gap: 8px; }
 .edit-list li { display: flex; gap: 10px; justify-content: space-between; align-items: baseline; }
 .edit-list label { flex: 1; min-width: 0; }

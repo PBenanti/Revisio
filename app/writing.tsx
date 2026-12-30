@@ -8,12 +8,14 @@ import {
 import { locate, propose, quota, type Edit, type Proposal, type Provider } from "../lib/alter";
 import { plainText, splitText, type Draft } from "../lib/document";
 import {
-  apply, call, deploymentId, documentId, events as readEvents, grace, listDocuments, pace, plausible, profiles,
-  serviceVersion, shift, stints, type Doc, type Event, type Profile, type Rhythm, type Status,
+  apply, call, deploymentId, documentId, events as readEvents, grace, pace, plausible, profiles,
+  serviceVersion, shift, stints, type Event, type Profile, type Rhythm, type Status,
 } from "../lib/drip";
 import { defaults, localDateTime, schedule, type Settings } from "../lib/planning";
 import { readDeployment, readModels, type Models } from "../lib/settings";
+import { createDocument, move, root, type Folder } from "../lib/drive";
 import { GoogleMark } from "./dialogs";
+import Drive from "./drive";
 import "./writing.css";
 
 type Drip = NonNullable<Draft["drip"]>;
@@ -65,7 +67,8 @@ export default function Writing({ doc, token, login, go, save }: WritingProps) {
   const [error, setError] = useState("");
   const [busy, setBusy] = useState("");
   const [now, setNow] = useState(Date.now);
-  const [picker, setPicker] = useState<{ search: string; docs?: Doc[]; error?: string }>();
+  const [existing, setExisting] = useState(() => Boolean(saved?.target));
+  const [folder, setFolder] = useState<Folder>(() => saved?.folderId ? { id: saved.folderId, name: saved.folderName ?? "Cartella" } : root);
   const [edits, setEdits] = useState<Edit[]>();
   const [excluded, setExcluded] = useState<number[]>([]);
   const [details, setDetails] = useState(false);
@@ -147,7 +150,7 @@ export default function Writing({ doc, token, login, go, save }: WritingProps) {
   const kept = edits?.filter(edit => !excluded.includes(edit.at));
 
   function remember(change: Partial<Drip>) {
-    save(doc.id, { rhythm, log: true, profile, target: target.trim() || undefined, targetName, times, immediate, provider,
+    save(doc.id, { rhythm, log: true, profile, target: target.trim() || undefined, targetName, folderId: folder.id === root.id ? undefined : folder.id, folderName: folder.name, times, immediate, provider,
       started: saved?.started, docId: saved?.docId, sheetId: saved?.sheetId, state: saved?.state, ...change });
   }
 
@@ -159,17 +162,6 @@ export default function Writing({ doc, token, login, go, save }: WritingProps) {
   function tune(change: Partial<Rhythm>) {
     setRhythm({ ...rhythm, ...change });
     setProfile("personalizzato");
-  }
-
-  async function browse(search: string) {
-    const access = token || await login();
-    if (!access) return;
-    setPicker({ search });
-    try {
-      setPicker({ search, docs: await listDocuments(access, search) });
-    } catch (e) {
-      setPicker({ search, error: (e as Error).message });
-    }
   }
 
   // Il modello propone i punti in cui la prima stesura differisce dal testo finale: una sola chiamata.
@@ -200,6 +192,8 @@ export default function Writing({ doc, token, login, go, save }: WritingProps) {
         setBusy("Invio al servizio…");
         request = { title: doc.title, text, stints: plan, rhythm: linear ? { ...rhythm, typos: 0, rethinks: 0, sweep: false } : rhythm,
           edits: prepared, docId: documentId(target) || undefined };
+        // Documento nuovo in una cartella: lo crea Revisio lì, vuoto, e il servizio lo riceve come esistente.
+        if (!request.docId && folder.id !== root.id) request.docId = (await createDocument(token, folder.id, doc.title)).id;
       }
       if (action === "riprendi" && status) {
         // Nuovo piano, con i tempi attuali, per la sola parte di testo non ancora scritta.
@@ -213,6 +207,8 @@ export default function Writing({ doc, token, login, go, save }: WritingProps) {
       const next = await call(token, deployment, action, request);
       setStatus(next);
       if (action === "avvia") {
+        // Il registro nasce nella radice di Drive: va accanto al documento, se la cartella è stata scelta.
+        if (folder.id !== root.id && next.sheetId) await move(token, next.sheetId, folder.id).catch(() => undefined);
         remember({ started: next.started, docId: next.docId, sheetId: next.sheetId, state: next.state });
         setFresh(false);
         setStep(0);
@@ -228,7 +224,7 @@ export default function Writing({ doc, token, login, go, save }: WritingProps) {
     <h2>Riepilogo</h2>
     <dl>
       <dt>Testo</dt><dd>{words} parole, {doc.paragraphs.filter(p => p.text.trim()).length} paragrafi</dd>
-      <dt>Documento</dt><dd>{documentId(target) ? targetName || "Documento esistente" : "Nuovo documento"}</dd>
+      <dt>Documento</dt><dd>{documentId(target) ? targetName || "Documento esistente" : folder.id === root.id ? "Nuovo documento" : `Nuovo, in «${folder.name}»`}</dd>
       <dt>Inizio</dt><dd>{immediate ? "Subito" : plan.length ? dayTime.format(plan[0].start) : "—"}</dd>
       <dt>Durata</dt><dd>{durations.find(([value]) => value === times.duration)?.[1] ?? `${times.duration} minuti`}{plan.length ? `, ${plan.length} ${plan.length === 1 ? "sessione" : "sessioni"}` : ""}</dd>
       <dt>Profilo</dt><dd>{profiles[profile as Profile]?.label ?? "Personalizzato"}{model !== "none" ? `, con ${model === "claude" ? "Claude" : "Gemini"}` : ""}</dd>
@@ -328,28 +324,26 @@ export default function Writing({ doc, token, login, go, save }: WritingProps) {
         {step === 1 && <section className="card panel">
           <h2>Dove scrivere</h2>
           <div className="options">
-            <button aria-pressed={!target.trim()} onClick={() => { setTarget(""); setTargetName(""); setPicker(undefined); }}>
-              <strong>Un documento nuovo</strong><span>Revisio lo crea su Drive con il titolo del testo.</span>
+            <button aria-pressed={!existing} onClick={() => { setExisting(false); setTarget(""); setTargetName(""); }}>
+              <strong>Un documento nuovo</strong><span>Creato con il titolo del testo in «{folder.name}».</span>
             </button>
-            <button aria-pressed={Boolean(target.trim())} onClick={() => { if (!picker) void browse(""); }}>
-              <strong>Un documento esistente</strong><span>{documentId(target) ? targetName || "Documento scelto" : "Scelto dall’elenco dei tuoi documenti Google."}</span>
+            <button aria-pressed={existing} onClick={() => setExisting(true)}>
+              <strong>Un documento esistente</strong><span>{documentId(target) ? targetName || "Documento scelto" : "Scelto tra i tuoi documenti Google."}</span>
             </button>
           </div>
-          {picker && <div className="picker">
-            <label>Cerca per titolo<input autoFocus value={picker.search} onChange={e => browse(e.target.value)} /></label>
-            {picker.error ? <small className="danger">{picker.error}</small> : !picker.docs ? <small>Ricerca in corso…</small> :
-              !picker.docs.length ? <small>Nessun documento trovato.</small> : <ul>
-                {picker.docs.map(item => <li key={item.id}><button aria-pressed={documentId(target) === item.id} onClick={() => {
-                  setTarget(`https://docs.google.com/document/d/${item.id}/edit`);
-                  setTargetName(item.name);
-                }}><FileText size={16} /><span>{item.name}</span><small>{shortDay.format(new Date(item.modifiedTime))}</small></button></li>)}
-              </ul>}
-          </div>}
-          {saved?.docId && documentId(target) !== saved.docId && <div><button className="link" onClick={() => { setTarget(`https://docs.google.com/document/d/${saved.docId}/edit`); setTargetName("Documento dell’ultima scrittura"); }}>Usa il documento dell’ultima scrittura</button></div>}
-          <label>Oppure incolla l’indirizzo del documento
+          <small>{existing ? "Apri le cartelle e scegli il documento in cui scrivere." : "Apri la cartella in cui creare il documento: vale quella mostrata nel percorso."} Dai tre puntini si rinomina, si sposta o si cestina.</small>
+          <Drive token={token} login={login} choose={existing} picked={documentId(target)} folder={folder} onFolder={setFolder}
+            onPick={item => { setTarget(`https://docs.google.com/document/d/${item.id}/edit`); setTargetName(item.name); }}
+            onChange={(item, gone) => {
+              if (item.id === folder.id) setFolder(gone ? root : { id: item.id, name: item.name });
+              if (item.id !== documentId(target)) return;
+              if (gone) { setTarget(""); setTargetName(""); } else setTargetName(item.name);
+            }} />
+          {saved?.docId && documentId(target) !== saved.docId && <div><button className="link" onClick={() => { setExisting(true); setTarget(`https://docs.google.com/document/d/${saved.docId}/edit`); setTargetName("Documento dell’ultima scrittura"); }}>Usa il documento dell’ultima scrittura</button></div>}
+          {existing && <label>Oppure incolla l’indirizzo del documento
             <input value={target} placeholder="https://docs.google.com/document/d/…" onChange={e => { setTarget(e.target.value); setTargetName(""); }} />
-          </label>
-          {invalidTarget && <small className="danger">Incolla l’indirizzo o l’ID di un documento Google.</small>}
+          </label>}
+          {existing && invalidTarget && <small className="danger">Incolla l’indirizzo o l’ID di un documento Google.</small>}
           <small>In un documento che contiene già del testo la scrittura comincia in fondo, da un nuovo capoverso. Non modificarlo a mano durante la scrittura.</small>
         </section>}
 

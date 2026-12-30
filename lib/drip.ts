@@ -75,30 +75,6 @@ export function deploymentId(input: string) {
   return /^[\w-]{20,}$/.test(id) ? id : "";
 }
 
-// Per scegliere il documento dall'elenco di Google Docs (solo nomi e date, nessun contenuto).
-export const driveScope = "https://www.googleapis.com/auth/drive.metadata.readonly";
-export type Doc = { id: string; name: string; modifiedTime: string };
-
-export async function listDocuments(token: string, search: string): Promise<Doc[]> {
-  const terms = ["mimeType = 'application/vnd.google-apps.document'", "trashed = false"];
-  if (search.trim()) terms.push(`name contains '${search.trim().replace(/[\\']/g, "\\$&")}'`);
-  const query = new URLSearchParams({
-    q: terms.join(" and "), orderBy: "modifiedTime desc", pageSize: "20", fields: "files(id,name,modifiedTime)",
-  });
-  let response: Response;
-  try {
-    response = await fetch(`https://www.googleapis.com/drive/v3/files?${query}`, {
-      headers: { Authorization: `Bearer ${token}` }, signal: AbortSignal.timeout(30_000),
-    });
-  } catch {
-    throw new Error("Google Drive non è raggiungibile. Controlla la connessione.");
-  }
-  if (response.status === 401) throw new Error("Sessione scaduta. Ricollega Google.");
-  if (response.status === 403) throw new Error("Elenco non disponibile: attiva l’API di Google Drive nel progetto e concedi il permesso di vedere i nomi dei file (README). Puoi sempre incollare l’indirizzo del documento.");
-  if (!response.ok) throw new Error(`Google Drive: errore ${response.status}.`);
-  return (await response.json()).files ?? [];
-}
-
 // Piano per riprendere una scrittura: le sessioni coprono solo il testo che resta.
 export function shift(plan: Stint[], position: number): Stint[] {
   return plan.map(stint => ({ ...stint, from: stint.from + position, to: stint.to + position }));

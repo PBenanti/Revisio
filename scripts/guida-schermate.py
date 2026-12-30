@@ -50,11 +50,35 @@ def model(route):
              {"final": "sempre più veloci", "draft": "sempre più rapidi", "when": "sweep"}, {"final": "certa dose di coraggio", "draft": "certa quantità di coraggio", "when": "inline"}]
     route.fulfill(status=200, content_type="application/json", body=json.dumps({"content": [{"type": "text", "text": json.dumps({"edits": edits})}]}))
 
+DOC, SHEET, FOLDER = ("application/vnd.google-apps." + kind for kind in ("document", "spreadsheet", "folder"))
+files = [
+    {"id": "f-corso", "name": "Corso di Ethics of AI", "mimeType": FOLDER, "modifiedTime": "2026-12-20T08:00:00Z", "parents": ["root"]},
+    {"id": "f-saggi", "name": "Saggi", "mimeType": FOLDER, "modifiedTime": "2026-12-10T08:00:00Z", "parents": ["root"]},
+    {"id": "1AbCdEfGhIjKlMnOpQrStUvWxYz012345", "name": "Saggio di prova", "mimeType": DOC, "modifiedTime": "2026-12-30T08:00:00Z", "parents": ["root"]},
+    {"id": "1BbCdEfGhIjKlMnOpQrStUvWxYz012345", "name": "Saggio sulla cronologia delle versioni", "mimeType": DOC, "modifiedTime": "2026-12-27T08:00:00Z", "parents": ["root"]},
+    {"id": "1CbCdEfGhIjKlMnOpQrStUvWxYz012345", "name": "Registro di scrittura", "mimeType": SHEET, "modifiedTime": "2026-12-12T08:00:00Z", "parents": ["root"]},
+    {"id": "1DbCdEfGhIjKlMnOpQrStUvWxYz012345", "name": "Dimostrazione in aula", "mimeType": DOC, "modifiedTime": "2026-12-18T08:00:00Z", "parents": ["f-corso"]},
+]
 def drive(route):
-    files = [{"id": "1AbCdEfGhIjKlMnOpQrStUvWxYz012345", "name": "Saggio di prova", "modifiedTime": "2026-12-30T08:00:00Z"},
-             {"id": "1BbCdEfGhIjKlMnOpQrStUvWxYz012345", "name": "Saggio sulla cronologia delle versioni", "modifiedTime": "2026-12-27T08:00:00Z"},
-             {"id": "1CbCdEfGhIjKlMnOpQrStUvWxYz012345", "name": "Appunti per il corso", "modifiedTime": "2026-12-12T08:00:00Z"}]
-    route.fulfill(status=200, content_type="application/json", body=json.dumps({"files": files}))
+    """Un Drive in memoria: elenco per cartella o per titolo, creazione, rinomina, spostamento, cestino."""
+    from urllib.parse import urlparse, parse_qs
+    request = route.request; url = urlparse(request.url); params = parse_qs(url.query); body = json.loads(request.post_data or "{}")
+    answer = {}
+    if request.method == "GET" and url.path.endswith("/files"):
+        q = params["q"][0]
+        if q.startswith("name contains"):
+            word = q.split("'")[1].lower(); found = [f for f in files if word in f["name"].lower()]
+        else:
+            parent = q.split("'")[1]; found = [f for f in files if parent in f["parents"]]
+        answer = {"files": sorted([f for f in found if not f.get("trashed")], key=lambda f: (f["mimeType"] != FOLDER, f["name"]))}
+    elif request.method == "POST":
+        answer = {"id": f"nuovo-{len(files)}", "modifiedTime": "2026-12-30T09:00:00Z", **body}; files.append(answer)
+    else:
+        answer = next(f for f in files if f["id"] == url.path.split("/")[-1])
+        if request.method == "PATCH":
+            answer.update(body)
+            if "addParents" in params: answer["parents"] = params["addParents"]
+    route.fulfill(status=200, content_type="application/json", body=json.dumps(answer))
 
 shots = {}
 def shoot(page, name, marks, area=None, pad=0):
@@ -93,9 +117,11 @@ with sync_playwright() as p:
     page.set_viewport_size({"width": 1280, "height": 800})
 
     page.click(".side nav >> text=Scrittura programmata"); page.wait_for_selector(".steps")
-    page.click("text=Continua: Destinazione"); page.click("text=Un documento esistente"); page.wait_for_selector(".picker li"); page.click(".picker li >> nth=0"); page.wait_for_timeout(200)
-    page.set_viewport_size({"width": 1280, "height": 900})
-    shoot(page, "destinazione", [".steps", ".options", ".picker", ".rail"], area="main.content")
+    page.click("text=Continua: Destinazione"); page.click("text=Un documento esistente"); page.wait_for_selector(".drive li"); page.click(".drive-item >> text=Saggio di prova")
+    page.click("[aria-label='Azioni per Saggio sulla cronologia delle versioni']"); page.wait_for_timeout(200)
+    page.set_viewport_size({"width": 1280, "height": 1020})
+    shoot(page, "destinazione", [".options", ".crumbs", ".drive ul", ".drive-actions", ".rail"], area="main.content")
+    page.click("[aria-label='Azioni per Saggio sulla cronologia delle versioni']")
     page.click("text=Continua: Tempi"); page.wait_for_timeout(200)
     shoot(page, "tempi", [".options", ".panel-grid", ".weekdays", ".timeline"], area="main.content")
     page.click("text=Continua: Stesura"); page.click("text=Regola i dettagli"); page.click("text=Genera l’anteprima delle alterazioni"); page.wait_for_selector(".edit-list"); page.uncheck(".edit-list input >> nth=2")

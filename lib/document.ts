@@ -13,7 +13,7 @@ export type Draft = Content & {
   drip?: {
     rhythm: Rhythm; log: boolean; target?: string; started?: number; docId?: string; sheetId?: string;
     // scelte del percorso guidato e ultimo stato noto della scrittura
-    profile?: string; targetName?: string; times?: Settings; immediate?: boolean; provider?: "none" | "claude" | "gemini";
+    profile?: string; targetName?: string; folderId?: string; folderName?: string; times?: Settings; immediate?: boolean; provider?: "none" | "claude" | "gemini";
     state?: "none" | "active" | "done" | "stopped" | "failed";
   };
 };
