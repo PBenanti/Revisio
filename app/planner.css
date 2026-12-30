@@ -63,11 +63,6 @@ main > .session-timer + .workspace:not(.focus) .paper { height: max(570px, calc(
 .weekdays button:hover { border-color: var(--blue); }
 .restriction { cursor: pointer; }
 .restriction input { accent-color: var(--action); width: 17px; height: 17px; }
-@media (min-width: 851px) and (max-width: 1000px) {
-  .topbar nav { margin-left: 18px; gap: 14px; }
-  .topbar nav button { gap: 5px; font-size: 13px; }
-  .topbar .google { padding-inline: 10px; }
-}
 @media (max-width: 950px) {
   .planner { grid-template-columns: minmax(0, 1fr) 325px; gap: 14px; }
   .settings { padding: 18px; }
@@ -79,8 +74,6 @@ main > .session-timer + .workspace:not(.focus) .paper { height: max(570px, calc(
   main > .session-timer + .workspace:not(.focus) .paper { height: 55dvh; }
 }
 @media (max-width: 650px) {
-  .topbar nav { height: 60px; }
-  .topbar nav button { flex-direction: column; font-size: 12px; gap: 1px; }
   .agenda-header, .session-timer, .plan-notice { padding: 15px; }
   .schedule { padding: 0 13px 14px; }
   .slot { gap: 10px; padding: 10px; }
@@ -141,3 +134,7 @@ main > .session-timer + .workspace:not(.focus) .paper { height: max(570px, calc(
 .picker li button:hover, .picker li button:focus-visible { background: var(--focus); }
 .picker li span { flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; }
 .drip-links { align-items: center; }
+.planner.scrittura { grid-template-columns: 360px minmax(0, 1fr); }
+.planner.scrittura .drip { grid-column: 2; grid-row: 1; }
+.planner.scrittura .settings { grid-column: 1; grid-row: 1; }
+.drip .link { font-size: inherit; }

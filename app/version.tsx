@@ -34,11 +34,11 @@ export default function Version() {
     location.reload();
   }
 
-  if (state === "stale") return <button className="version stale" disabled={busy} onClick={update}
+  if (state === "stale") return <button className="app-version stale" disabled={busy} onClick={update}
     title="È stata pubblicata una versione più recente. I documenti restano salvati.">
     <RefreshCw size={16} />{busy ? "Aggiornamento…" : "Aggiorna l’app"}
   </button>;
-  if (state === "current") return <span className="version" title="Stai usando l’ultima versione pubblicata."><CircleCheck size={16} />Aggiornata</span>;
-  if (state === "unknown") return <span className="version muted" title="Impossibile raggiungere il sito per verificare la versione."><CloudOff size={16} />Versione non verificata</span>;
+  if (state === "current") return <span className="app-version" title="Stai usando l’ultima versione pubblicata."><CircleCheck size={16} />Aggiornata</span>;
+  if (state === "unknown") return <span className="app-version muted" title="Impossibile raggiungere il sito per verificare la versione."><CloudOff size={16} />Versione non verificata</span>;
   return null;
 }

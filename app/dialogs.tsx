@@ -3,7 +3,6 @@
 import { useEffect, useRef, useState } from "react";
 import { Copy, Download, ExternalLink, FileText, Plus, Upload, X } from "lucide-react";
 import { limit, newDraft, plainText, type Draft } from "../lib/document";
-import { firebase, signIn, type User } from "../lib/firebase";
 import { publish } from "../lib/google";
 
 export function GoogleMark() {
@@ -81,41 +80,6 @@ export function ImportForm({ open }: { open: (draft: Draft) => void }) {
   </form>;
 }
 
-export function GoogleForm({ token, user, connect, close }: {
-  token: string; user: User | null; connect: (token: string, seconds: number) => void; close: () => void;
-}) {
-  const [ready, setReady] = useState<boolean>();
-  const [error, setError] = useState("");
-  const [waiting, setWaiting] = useState(false);
-  useEffect(() => {
-    firebase().then(fb => setReady(Boolean(fb)));
-  }, []);
-  if (ready === false) return <>
-    <p>L’accesso Google e la sincronizzazione passano da Firebase, che qui non è configurato. I documenti restano disponibili in locale.</p>
-    <p>Apri Revisio dall’indirizzo pubblicato su Firebase Hosting oppure, per lo sviluppo in locale, imposta <code>NEXT_PUBLIC_FIREBASE_CONFIG</code> in <code>.env.local</code> come indicato nel README.</p>
-    <button className="primary" onClick={close}>Ho capito</button>
-  </>;
-  return <>
-    {user ? <p>Accesso come <strong>{user.email}</strong>. I documenti si sincronizzano tra i tuoi dispositivi; la cronologia delle versioni resta su ciascuno.</p> :
-      <p>Con l’accesso Google i documenti si sincronizzano tra i tuoi dispositivi e puoi esportarli in Google Docs. Revisio può gestire solo i file creati con l’app.</p>}
-    {user && !token && <p>L’autorizzazione per Google Docs dura circa un’ora: rinnovala per esportare.</p>}
-    {error && <p role="alert">{error}</p>}
-    {!token && <button className="secondary" disabled={!ready || waiting} onClick={async () => {
-      setWaiting(true);
-      setError("");
-      try {
-        const auth = await signIn();
-        connect(auth.access_token, auth.expires_in);
-      } catch (e) {
-        setError((e as Error).message);
-      } finally {
-        setWaiting(false);
-      }
-    }}><GoogleMark />{waiting ? "Accesso in corso…" : user ? "Rinnova l’autorizzazione" : "Continua con Google"}</button>}
-    {user && <button className="secondary" onClick={() => { connect("", 0); close(); }}>Esci da Google su questo dispositivo</button>}
-  </>;
-}
-
 export function ExportForm({ doc, token, login, update, busy, setBusy }: {
   doc: Draft; token: string; login: () => void; update: (link: Draft["google"]) => void;
   busy: boolean; setBusy: (busy: boolean) => void;
@@ -157,7 +121,7 @@ export function ExportForm({ doc, token, login, update, busy, setBusy }: {
     <hr />
     {doc.google && <a className="flex items-center gap-2" target="_blank" rel="noreferrer" href={`https://docs.google.com/document/d/${encodeURIComponent(doc.google.id)}/edit`}><FileText size={17}/>Apri il documento collegato <ExternalLink size={15}/></a>}
     <button className="secondary" disabled={busy || !text.trim()} onClick={() => token ? send(false) : login()}>
-      <GoogleMark />{busy ? "Salvataggio…" : !token ? "Connetti Google per esportare" : doc.google ? "Aggiorna il testo in Google Docs" : "Crea in Google Docs"}
+      <GoogleMark />{busy ? "Salvataggio…" : !token ? "Collega Google per esportare" : doc.google ? "Aggiorna il testo in Google Docs" : "Crea in Google Docs"}
     </button>
     {token && doc.google && <button className="secondary" disabled={busy || !text.trim()} onClick={() => send(true)}>Crea e collega una nuova copia</button>}
     {error ? <p role="alert">{error}</p> : message && <p role="status" className="success">{message}</p>}

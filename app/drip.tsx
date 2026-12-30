@@ -2,34 +2,31 @@
 
 import { useEffect, useState } from "react";
 import { Droplets, ExternalLink, FileText, FolderSearch, Play, RotateCw, Square, Table } from "lucide-react";
-import { defaults as modelDefaults, locate, propose, quota, type Edit, type Proposal, type Provider } from "../lib/alter";
+import { locate, propose, quota, type Edit, type Proposal, type Provider } from "../lib/alter";
 import { plainText, splitText, type Draft } from "../lib/document";
 import {
-  call, deploymentId, documentId, driveScope, grace, listDocuments, shift, pace, plausible, rhythmDefaults, serviceScope, stints,
+  call, deploymentId, documentId, grace, listDocuments, shift, pace, plausible, rhythmDefaults, stints,
   type Doc, type Rhythm, type Status,
 } from "../lib/drip";
-import { exportScope, firebase, signIn } from "../lib/firebase";
+import { firebase } from "../lib/firebase";
 import { schedule, type Session } from "../lib/planning";
+import { noModels, readDeployment, readModels, writeModels, type Models } from "../lib/settings";
 import { GoogleMark } from "./dialogs";
 
-const storageKey = "revisio-service";
-const modelKey = "revisio-model";
-type Models = { provider: Provider; keys: { claude: string; gemini: string }; models: { claude: string; gemini: string } };
 // Le proposte del modello restano in memoria finché la pagina è aperta: per lo stesso testo e lo
 // stesso modello la chiamata (a pagamento) parte una volta sola, anche se l'avvio va ripetuto.
 const proposed = new Map<string, Proposal[]>();
-const noModel: Models = { provider: "none", keys: { claude: "", gemini: "" }, models: { claude: "", gemini: "" } };
 const clock = new Intl.DateTimeFormat("it-IT", { weekday: "short", hour: "2-digit", minute: "2-digit" });
 const day = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", year: "numeric" });
 const states = { none: "", active: "Scrittura in corso", done: "Scrittura completata", stopped: "Scrittura fermata", failed: "Scrittura interrotta" };
 
 type DripProps = {
   doc: Draft; sessions: Session[]; token: string;
-  connect: (token: string, seconds: number) => void;
+  login: () => Promise<string | undefined>; openSettings: () => void;
   save: (id: string, drip: Draft["drip"]) => void;
 };
 
-export default function Drip({ doc, sessions, token, connect, save }: DripProps) {
+export default function Drip({ doc, sessions, token, login, openSettings, save }: DripProps) {
   const [deployment, setDeployment] = useState("");
   const [rhythm, setRhythm] = useState<Rhythm>(() => ({ ...rhythmDefaults, ...doc.drip?.rhythm }));
   const [target, setTarget] = useState(() => doc.drip?.target ?? "");
@@ -39,7 +36,7 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
   const [busy, setBusy] = useState(false);
   const [now, setNow] = useState(Date.now);
   const [configured, setConfigured] = useState(true);
-  const [ai, setAi] = useState<Models>(noModel);
+  const [ai, setAi] = useState<Models>(noModels);
   const [edits, setEdits] = useState<Edit[]>();
   const [phase, setPhase] = useState("");
   const [picker, setPicker] = useState<{ search: string; docs?: Doc[]; error?: string }>();
@@ -49,11 +46,8 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
   const ready = Boolean(token && deploymentId(deployment)) && !invalidTarget && !missingKey;
 
   useEffect(() => {
-    try {
-      setDeployment(localStorage.getItem(storageKey) ?? "");
-      const saved = JSON.parse(localStorage.getItem(modelKey) ?? "null");
-      if (saved) setAi({ provider: saved.provider ?? "none", keys: { ...noModel.keys, ...saved.keys }, models: { ...noModel.models, ...saved.models } });
-    } catch {}
+    setDeployment(readDeployment());
+    setAi(readModels());
   }, []);
 
   useEffect(() => {
@@ -86,28 +80,9 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
   const own = Boolean(status && status.state !== "none" && status.started === doc.drip?.started);
   const elsewhere = active && !own;
 
-  function configure(value: string) {
-    setDeployment(value);
-    try { localStorage.setItem(storageKey, value); } catch {}
-  }
-
   function choose(next: Models) {
     setAi(next);
-    try { localStorage.setItem(modelKey, JSON.stringify(next)); } catch {}
-  }
-
-  async function login() {
-    setBusy(true);
-    setError("");
-    try {
-      const auth = await signIn(`${exportScope} ${serviceScope} ${driveScope}`);
-      connect(auth.access_token, auth.expires_in);
-      return auth.access_token;
-    } catch (e) {
-      setError((e as Error).message);
-    } finally {
-      setBusy(false);
-    }
+    writeModels(next);
   }
 
   // Senza un accesso valido apre prima la finestra di Google, poi mostra l'elenco.
@@ -199,7 +174,6 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
       <button className="secondary" disabled={busy || !configured} onClick={() => picker ? setPicker(undefined) : browse("")}><FolderSearch />{picker ? "Chiudi l’elenco" : "Scegli da Google Docs"}</button>
       {doc.drip?.docId && documentId(target) !== doc.drip.docId && <button className="secondary" onClick={() => { setTarget(`https://docs.google.com/document/d/${doc.drip!.docId}/edit`); setChosen("documento dell’ultima scrittura"); }}>Usa il documento dell’ultima scrittura</button>}
       {chosen && <small>Scelto: <strong>{chosen}</strong></small>}
-      {!token && configured && <small>Al primo clic si apre l’accesso a Google.</small>}
     </div>
     {picker && <div className="picker">
       <input autoFocus value={picker.search} placeholder="Cerca per titolo…" onChange={e => browse(e.target.value)} />
@@ -234,17 +208,7 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
           <option value="gemini">Gemini (Google)</option>
         </select>
       </label>
-      {ai.provider !== "none" && <>
-        <label>Chiave API di {ai.provider === "claude" ? "Claude" : "Gemini"}
-          <input type="password" autoComplete="off" value={ai.keys[ai.provider]}
-            onChange={e => choose({ ...ai, keys: { ...ai.keys, [ai.provider]: e.target.value } })} />
-        </label>
-        <label>Modello
-          <input value={ai.models[ai.provider]} placeholder={modelDefaults[ai.provider]}
-            onChange={e => choose({ ...ai, models: { ...ai.models, [ai.provider]: e.target.value } })} />
-        </label>
-        <small>All’avvio il testo viene inviato a {ai.provider === "claude" ? "Anthropic" : "Google"} dal tuo browser: il modello propone i punti in cui una prima stesura sarebbe stata diversa. La chiave resta in questo browser e non viene sincronizzata.</small>
-      </>}
+      {ai.provider !== "none" && <small>All’avvio il testo viene inviato una sola volta a {ai.provider === "claude" ? "Anthropic" : "Google"} dal tuo browser. Chiave e modello si impostano in <button className="link" onClick={openSettings}>Impostazioni</button>.</small>}
       {edits && <>
         <small>{edits.length} alterazioni generate con una sola chiamata al modello: {edits.filter(e => !e.sweep).length} corrette subito, {edits.filter(e => e.sweep).length} nella revisione di fine sessione. Un nuovo avvio sullo stesso testo le riusa.</small>
         <button className="secondary" onClick={() => { proposed.clear(); setEdits(undefined); }}>Scarta e rigenera al prossimo avvio</button>
@@ -260,20 +224,15 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
     <small>Ritmo richiesto dal piano: {slowest === quickest ? quickest : `${slowest}–${quickest}`} parole al minuto per sessione. Sotto la velocità indicata il servizio alterna raffiche e soste; sopra, accelera.</small>
     {paces[fastest] > plausible && <small className="danger">La sessione di {clock.format(plan[fastest].start)} richiede {Math.round(paces[fastest])} parole al minuto: una stesura così rapida non è credibile. Allunga la durata o le sessioni.</small>}
 
-    <details open={!deploymentId(deployment)}>
-      <summary>Servizio di scrittura</summary>
-      <label>Eseguibile API di Apps Script<input value={deployment} placeholder="https://script.googleapis.com/v1/scripts/…:run" onChange={e => configure(e.target.value)} /></label>
-      <small>Installa una volta il servizio della cartella <code>apps-script</code> seguendo il README, poi incolla qui l’URL o l’ID del deployment. Non è un segreto: il servizio risponde solo al tuo accesso Google.</small>
-    </details>
-
+    {!deploymentId(deployment) && <small className="danger">Il servizio di scrittura non è configurato. <button className="link" onClick={openSettings}>Apri Impostazioni</button></small>}
     {!configured && <small className="danger">Firebase non è configurato: apri Revisio dall’indirizzo pubblicato o segui il README.</small>}
     {!token && status && <small>Collega Google per aggiornare lo stato: la scrittura avviata prosegue comunque.</small>}
-    {missingKey && <small className="danger">Inserisci la chiave API del modello scelto, oppure scegli «Nessuno».</small>}
+    {missingKey && <small className="danger">Manca la chiave API del modello scelto. <button className="link" onClick={openSettings}>Apri Impostazioni</button> oppure scegli «Nessuno».</small>}
     {late && !active && <small className="danger">Il piano inizia nel passato: aggiorna l’inizio nelle impostazioni (pulsante «Ora») prima di avviare.</small>}
     {elsewhere && <small className="danger">Il servizio sta già scrivendo un altro documento: un nuovo avvio lo interrompe.</small>}
     {error && <p role="alert">{error}</p>}
     <div className="drip-actions">
-      {!token ? <button className="secondary" disabled={busy || !configured} onClick={login}><GoogleMark />{busy ? "Accesso in corso…" : "Connetti Google per la scrittura"}</button> :
+      {!token ? <button className="secondary" disabled={busy || !configured} onClick={login}><GoogleMark />Collega Google</button> :
         <button className="primary" disabled={busy || !ready || late} onClick={() => send("avvia")}>
           <Play />{busy ? phase || "Attendere…" : active ? "Interrompi e riavvia" : "Avvia scrittura"}
         </button>}

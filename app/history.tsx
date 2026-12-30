@@ -28,7 +28,7 @@ export default function Versions({ versions, restore }: { versions: Version[]; r
       </div>
     </section>
     <aside className="card versions">
-      <h2 className="flex items-center gap-2"><History className="accent" size={21} /> Cronologia</h2>
+      <h2 className="flex items-center gap-2"><History className="accent" size={21} /> Versioni locali</h2>
       <p>Seleziona una versione per confrontarla con quella attuale.</p>
       {versions.map((version, i) =>
         <button key={i} className={`version ${i === selected ? "selected" : ""}`} onClick={() => setSelected(i)}>

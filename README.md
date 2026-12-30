@@ -36,24 +36,30 @@ Apri l’indirizzo pubblicato in Chrome o Edge e scegli **Installa Revisio** nel
 
 ## Accesso Google e sincronizzazione
 
-**Connetti Google** apre l’accesso di Firebase. Da quel momento i documenti si sincronizzano in Firestore tra i dispositivi su cui accedi con lo stesso account: vince la modifica più recente, quindi non lavorare sulla stessa bozza su due dispositivi insieme. La cronologia delle versioni non viene sincronizzata e resta su ciascun dispositivo. Il testo di esempio viene caricato solo dopo che lo hai modificato.
+L’app ha cinque sezioni, nella barra laterale (in basso su telefono): **Testi**, **Scrittura programmata**, **Aula**, **Guida** e **Impostazioni**. Aula e Guida sono in preparazione.
 
-Le regole di Firestore (`firestore.rules`) consentono a ogni utente i soli propri documenti, e soltanto all’indirizzo indicato allo script. Firebase ricorda l’utente, ma l’autorizzazione per le API di Google dura circa un’ora: per esportare o per avviare la scrittura dopo un ricaricamento va rinnovata con un clic. **Esci da Google** ferma la sincronizzazione su quel dispositivo; i documenti restano in locale.
+L’accesso a Google si fa in **Impostazioni → Account Google**, ed è uno solo per tutta l’app. Da quel momento i testi si sincronizzano in Firestore tra i dispositivi su cui accedi con lo stesso account: vince la modifica più recente, quindi non lavorare sulla stessa bozza su due dispositivi insieme. La cronologia delle versioni non viene sincronizzata e resta su ciascun dispositivo. Il testo di esempio viene caricato solo dopo che lo hai modificato.
+
+Le regole di Firestore (`firestore.rules`) consentono a ogni utente i soli propri documenti, e soltanto all’indirizzo indicato allo script. Firebase ricorda l’utente, ma il permesso con cui Revisio dà comandi a Google dura circa un’ora: serve per esportare, scegliere il documento di destinazione, avviare, fermare e seguire una scrittura, e si rinnova con un clic da Impostazioni, dove è indicato il tempo che resta. Una scrittura già avviata non ne dipende: il servizio scrive con l’autorizzazione propria, concessa in Apps Script. In fondo alla barra laterale è sempre visibile lo stato del collegamento. **Esci** ferma la sincronizzazione su quel dispositivo; i testi restano in locale.
+
+In **Impostazioni** si trovano anche l’indirizzo del servizio di scrittura, con **Prova il collegamento**, le chiavi API di Claude e di Gemini e il tema (chiaro, scuro, come il sistema).
 
 ## Uso e conservazione dei dati
 
 - **Importa testo** crea un nuovo documento da testo incollato o da un file UTF-8 `.txt` o `.md`. Il Markdown resta testo semplice. Limiti: 100.000 caratteri UTF-16 e 500 paragrafi.
-- **Documenti** riapre un testo salvato o crea una pagina vuota. Ogni modifica viene salvata in IndexedDB e, con l’accesso Google, in Firestore. Non lavorare sulla stessa bozza in più schede contemporaneamente.
-- **Conferma e avanza** (`Ctrl+Invio` o `⌘+Invio`) segna il paragrafo come rivisto. Una nuova modifica annulla la conferma di quel paragrafo.
-- **Cronologia** conserva fino a 100 versioni locali per documento, raggruppando la digitazione dopo una pausa di 1,5 secondi. Per confrontare, scegli una versione precedente: le eliminazioni sono barrate e le aggiunte sottolineate. Il ripristino crea una nuova versione se il contenuto cambia.
+- **Testi** mostra il testo aperto in tre schede: **Testo** (l’editor), **Versioni locali** e **Revisione**. **Tutti i testi** porta all’elenco, da cui si riapre un testo salvato o se ne crea uno nuovo. Ogni modifica viene salvata in IndexedDB e, con l’accesso Google, in Firestore. Non lavorare sulla stessa bozza in più schede contemporaneamente.
+- Nella scheda **Revisione**, **Conferma e avanza** (`Ctrl+Invio` o `⌘+Invio`) segna il paragrafo come rivisto. Una nuova modifica annulla la conferma di quel paragrafo.
+- **Versioni locali** conserva fino a 100 versioni per testo (da non confondere con la cronologia delle versioni di Google Docs), raggruppando la digitazione dopo una pausa di 1,5 secondi. Per confrontare, scegli una versione precedente: le eliminazioni sono barrate e le aggiunte sottolineate. Il ripristino crea una nuova versione se il contenuto cambia.
 - **Esporta** scarica un file di testo, copia il contenuto o lo invia a Google Docs. La formattazione a schermo serve solo per la lettura. Cancellando i dati del sito si perdono le cronologie locali e, senza accesso Google, anche i documenti.
 
-## Pianificazione
+## Calendario di revisione e tempi
 
-1. Apri **Pianificazione** e scegli l’inizio in ora locale e la durata complessiva (30 minuti–7 giorni). La durata include le ore non lavorative. Imposta sessioni di 5–120 minuti e una pausa minima di 0–60 minuti.
+Lo stesso piano regola il calendario di revisione (scheda **Revisione**, in fondo) e i tempi della scrittura programmata (riquadro **Tempi**).
+
+1. Apri il piano e scegli l’inizio in ora locale e la durata complessiva (30 minuti–7 giorni). La durata include le ore non lavorative. Imposta sessioni di 5–120 minuti e una pausa minima di 0–60 minuti.
 2. Seleziona i giorni ammessi ed eventualmente una fascia oraria nella stessa giornata. Il calendario include solo sessioni intere. Se non ce ne sono, amplia la finestra o riduci la durata della sessione.
 3. Premi **Salva piano**. Ogni blocco contiene uno o più paragrafi non vuoti, senza spezzarli. I blocchi si adattano se aggiungi o rimuovi paragrafi. Seleziona una sessione per aprire il primo paragrafo ancora da rivedere. La percentuale dipende dalle conferme nell’editor, non dai minuti trascorsi.
-4. **Avvia timer** in Pianificazione o nell’editor. Il conto alla rovescia continua anche chiudendo la scheda; usa **Sospendi** per conservarne il tempo residuo. A fine sessione puoi avviare la pausa manualmente. Le fasce regolano il calendario, non bloccano l’editor.
+4. **Avvia timer** nella scheda Revisione. Il conto alla rovescia continua anche chiudendo la scheda; usa **Sospendi** per conservarne il tempo residuo. A fine sessione puoi avviare la pausa manualmente. Le fasce regolano il calendario, non bloccano l’editor.
 
 Il piano e il timer sono salvati con il documento. Aggiornare il piano reimposta il timer. Rimuoverlo non elimina testo, versioni o conferme. La pianificazione, da sola, non invia dati a Google e non effettua modifiche automatiche: lo fa soltanto la scrittura programmata, quando la avvii.
 
@@ -78,9 +84,9 @@ Revisio chiama il servizio con l’API di Apps Script (`scripts.run`) e il tuo a
 3. Sostituisci il contenuto di `Code.gs` e di `appsscript.json` con i file omonimi della cartella `apps-script`.
 4. Nell’editor esegui una volta la funzione `autorizza` e concedi i permessi: servono al trigger che scrive quando Revisio è chiuso.
 5. **Esegui il deployment → Nuovo deployment → Eseguibile API**, con accesso «Solo io». Copia l’URL dell’eseguibile API (o l’ID del deployment).
-6. In Revisio apri **Pianificazione**, salva un piano, incolla l’URL in **Servizio di scrittura** e premi **Connetti Google per la scrittura**.
+6. In Revisio apri **Impostazioni**, collega Google, incolla l’URL in **Servizio di scrittura** e premi **Prova il collegamento**.
 
-Per la scrittura Revisio chiede a Google gli stessi tre ambiti dello script, più ampi di `drive.file`: è una condizione di `scripts.run`. Il token resta in memoria e scade dopo circa un’ora; la scrittura avviata prosegue comunque, e ricollegando Google si torna a vederne lo stato. Per spegnere il servizio archivia il deployment.
+All’accesso Revisio chiede a Google gli stessi tre ambiti dello script, più ampi di `drive.file`: è una condizione di `scripts.run`. Il token resta in memoria e scade dopo circa un’ora; la scrittura avviata prosegue comunque, e rinnovando il permesso si torna a vederne lo stato. Per spegnere il servizio archivia il deployment.
 
 L’elenco dei documenti usa l’API di Google Drive con il permesso `drive.metadata.readonly`, che mostra a Revisio nomi e date dei file, non il contenuto. Lo script di pubblicazione attiva l’API; su un progetto già configurato basta, da Cloud Shell, `gcloud services enable drive.googleapis.com --project ID_PROGETTO`. Se l’elenco non è disponibile, incollare l’indirizzo funziona comunque.
 
@@ -88,12 +94,12 @@ Quando `Code.gs` cambia, incolla la nuova versione nell’editor e pubblica: **E
 
 ### Uso
 
-1. Importa il testo, imposta il piano e salvalo. L’inizio non può essere trascorso da più di cinque minuti: usa il pulsante **Ora**.
+1. Importa il testo, apri **Scrittura programmata**, imposta i **Tempi** e salva il piano. L’inizio non può essere trascorso da più di cinque minuti: usa il pulsante **Ora**.
 2. In **Documento di destinazione** scegli dove scrivere: **Scegli da Google Docs** apre l’elenco dei tuoi documenti, dal più recente, con la ricerca per titolo; in alternativa incolla l’indirizzo o l’ID, oppure lascia vuoto per creare un documento nuovo. **Usa il documento dell’ultima scrittura** ripropone quello su cui il servizio ha già scritto. In un documento che contiene già del testo la scrittura comincia in fondo, da un nuovo capoverso.
 3. Regola il ritmo: velocità di battitura, irregolarità, percentuale di refusi poi corretti e di ripensamenti (le ultime parole di una frase cancellate e riscritte), parole per inserimento (1 per parole singole, di più per blocchi di lunghezza variabile). Revisio indica le parole al minuto che ogni sessione richiede e segnala i piani non credibili.
 4. In **Alterazioni della stesura** scegli se attivare la revisione di fine sessione e quale modello usare:
    - **Nessuno**: refusi e ripensamenti meccanici; una parte dei refusi resta nel testo fino alla revisione.
-   - **Claude** o **Gemini**: incolla la chiave API ed eventualmente il nome del modello (predefiniti: `claude-sonnet-5-6` e `gemini-helium`). All’avvio il modello legge il testo e indica i punti in cui una prima stesura plausibile sarebbe stata diversa; Revisio li colloca nel testo, scarta quelli che non reggono e ne mostra l’elenco, con la bozza barrata e la versione finale. Circa metà viene corretta subito, l’altra metà nella revisione.
+   - **Claude** o **Gemini**: la chiave API ed eventualmente il nome del modello si impostano una volta in Impostazioni (predefiniti: `claude-sonnet-5-6` e `gemini-helium`). All’avvio il modello legge il testo e indica i punti in cui una prima stesura plausibile sarebbe stata diversa; Revisio li colloca nel testo, scarta quelli che non reggono e ne mostra l’elenco, con la bozza barrata e la versione finale. Circa metà viene corretta subito, l’altra metà nella revisione.
 5. Premi **Avvia scrittura**. Se richiesto, il servizio crea anche un foglio con il registro di ogni scrittura (istante, evento, caratteri, posizione), utile come riferimento per i test. La prima scrittura arriva entro un minuto. **Ferma** interrompe la scrittura.
 6. Una scrittura fermata o interrotta si può continuare: aggiorna l’inizio del piano e premi **Riprendi dal punto raggiunto**. Il servizio prosegue nello stesso documento, con un nuovo piano per il solo testo che resta, e alla prima fine di sessione rivede anche i passi rimasti in bozza. La ripresa richiede che il testo in Revisio non sia cambiato dopo l’avvio.
 
@@ -109,15 +115,15 @@ Quando `Code.gs` cambia, incolla la nuova versione nell’editor e pubblica: **E
 
 ## Struttura del progetto
 
-- `app/` — interfaccia: editor, cronologia, pianificazione, pannello della scrittura programmata (`drip.tsx`), manifest e icone dell’app installabile.
-- `lib/` — logica: documenti e versioni (`document.ts`), piano e timer (`planning.ts`), chiamata al servizio (`drip.ts`), alterazioni con Claude o Gemini (`alter.ts`), Firebase (`firebase.ts`), fusione dei documenti sincronizzati (`sync.ts`), esportazione (`google.ts`), archivio locale (`storage.ts`).
+- `app/` — interfaccia: struttura e navigazione (`page.tsx`), editor, versioni locali, calendario e tempi (`planner.tsx`), scrittura programmata (`drip.tsx`), impostazioni (`settings.tsx`), manifest e icone dell’app installabile.
+- `lib/` — logica: documenti e versioni (`document.ts`), piano e timer (`planning.ts`), chiamata al servizio (`drip.ts`), alterazioni con Claude o Gemini (`alter.ts`), Firebase (`firebase.ts`), fusione dei documenti sincronizzati (`sync.ts`), esportazione (`google.ts`), impostazioni del browser (`settings.ts`), archivio locale (`storage.ts`).
 - `apps-script/` — il servizio di scrittura da installare in Google Apps Script.
 - `scripts/firebase-setup.sh`, `firebase.json`, `firestore.rules` — pubblicazione e regole di accesso.
 - `public/` — icone e service worker. `tests/` — test eseguiti con `npm test`.
 
 ## Esportare in Google Docs
 
-Per l’esportazione Revisio chiede solo `https://www.googleapis.com/auth/drive.file`: può gestire soltanto i file creati con l’app. Per revocare il consenso usa le [connessioni del tuo account Google](https://myaccount.google.com/connections).
+L’esportazione usa l’ambito `drive.file` e agisce soltanto sui file creati con l’app. Per revocare il consenso usa le [connessioni del tuo account Google](https://myaccount.google.com/connections).
 
 L’esportazione è manuale e unidirezionale. La prima crea un documento, le successive possono aggiornarne il testo o collegare una nuova copia. Il nome su Drive non viene modificato dagli aggiornamenti. Revisio usa `requiredRevisionId`: se la revisione non è più valida, ad esempio dopo modifiche online, l’aggiornamento viene rifiutato. Controlla la versione online prima di procedere. Non viene trasferita la cronologia locale.
 

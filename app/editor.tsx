@@ -15,9 +15,11 @@ type EditorProps = {
   undo?: () => void;
   redo?: () => void;
   onReview: (doc: Content) => void;
+  // La colonna della revisione guidata compare solo nella scheda Revisione.
+  review?: boolean;
 };
 
-export default function Editor({ doc, startAt, change, undo, redo, onReview }: EditorProps) {
+export default function Editor({ doc, startAt, change, undo, redo, onReview, review: guided = true }: EditorProps) {
   const [active, setActive] = useState(startAt ?? 0);
   const [size, setSize] = useState(19);
   const [serif, setSerif] = useState(true);
@@ -100,7 +102,7 @@ export default function Editor({ doc, startAt, change, undo, redo, onReview }: E
     if (change({ title: doc.title, paragraphs: next })) pending.current = { index: i, cursor };
   }
 
-  return <div className={`workspace ${focus ? "focus" : ""}`}>
+  return <div className={`workspace ${focus ? "focus" : ""} ${guided ? "" : "solo"}`}>
     <section className="paper card" aria-label="Editor di testo">
       <div className="toolbar flex items-center">
         <button className="icon" title="Annulla (Ctrl+Z)" disabled={!undo} onClick={undo}><Undo2 /></button>
@@ -159,7 +161,7 @@ export default function Editor({ doc, startAt, change, undo, redo, onReview }: E
         <span>{plainText(doc).length.toLocaleString("it")} caratteri</span>
       </footer>
     </section>
-    <aside className="card review">
+    {guided && <aside className="card review">
       <div className="review-header">
         <div className="flex items-center gap-2.5"><ListChecks className="accent" size={22} /><h2>Revisione guidata</h2></div>
         <div className="progress-label flex justify-between"><span>{count} di {paragraphs.length} paragrafi</span><strong>{percent}%</strong></div>
@@ -186,6 +188,6 @@ export default function Editor({ doc, startAt, change, undo, redo, onReview }: E
           <button className="icon" title="Paragrafo successivo" disabled={index === paragraphs.length - 1} onClick={() => go(index + 1)}><ChevronRight /></button>
         </div>
       </div>
-    </aside>
+    </aside>}
   </div>;
 }
