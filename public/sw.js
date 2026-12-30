@@ -1,6 +1,6 @@
 // Revisio: conserva l'interfaccia per aprire l'app installata anche senza rete o a server fermo.
 // I documenti restano in IndexedDB e non passano da qui.
-const CACHE = "revisio-v1";
+const CACHE = "revisio-v2";
 
 self.addEventListener("install", () => self.skipWaiting());
 
@@ -13,8 +13,9 @@ self.addEventListener("activate", event => {
 self.addEventListener("fetch", event => {
   const { request } = event;
   const url = new URL(request.url);
-  // Le pagine riservate di Firebase (/__/…: configurazione e accesso) non vanno conservate.
-  if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/__/")) return;
+  // Le pagine riservate di Firebase (/__/…: configurazione e accesso) non vanno conservate,
+  // e la versione pubblicata va sempre chiesta alla rete.
+  if (request.method !== "GET" || url.origin !== self.location.origin || url.pathname.startsWith("/__/") || url.pathname === "/version.json") return;
   const store = response => {
     if (response.ok) {
       const copy = response.clone();

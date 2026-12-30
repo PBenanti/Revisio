@@ -28,7 +28,7 @@ Non c’è alcun ID client da copiare: Firebase crea da sé il client OAuth, aut
 
 Per usare l’accesso Google anche in locale, aggiungi `127.0.0.1` in **Authentication → Impostazioni → Domini autorizzati** e crea `.env.local` seguendo `.env.example`, con la configurazione dell’app web (Impostazioni progetto → Le tue app) in JSON su una riga. La configurazione non è un segreto.
 
-Sotto il titolo del documento l’app mostra **Versione**, con data e ora della build in uso. Se dopo una pubblicazione la data non cambia, ricarica la pagina o chiudi e riapri l’app installata.
+In alto a destra un segnalatore confronta la versione aperta con quella pubblicata, all’apertura, ogni cinque minuti e quando si torna sull’app: **Aggiornata** se coincidono, il pulsante **Aggiorna l’app** se online c’è una versione più recente, **Versione non verificata** senza rete. Il pulsante aggiorna il service worker, svuota le copie salvate dell’interfaccia e ricarica; i documenti non vengono toccati. Sotto il titolo del documento resta indicata la **Versione** in uso, con data e ora della build.
 
 ## Installare l’app
 

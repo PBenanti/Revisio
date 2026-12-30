@@ -256,3 +256,7 @@ dialog::backdrop { background: #101a2957; backdrop-filter: blur(3px); }
   .versions { order: -1; max-height: 220px; }
   .modal-body { padding: 18px; }
 }
+.version { display: inline-flex; align-items: center; gap: 6px; font-size: 13px; font-weight: 600; color: var(--green); white-space: nowrap; }
+.version.muted { color: var(--muted); }
+button.version.stale { color: #fff; background: #b7791f; border: 0; border-radius: 999px; padding: 8px 14px; cursor: pointer; }
+button.version.stale:disabled { opacity: .7; cursor: default; }

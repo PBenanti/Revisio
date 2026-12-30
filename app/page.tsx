@@ -8,6 +8,7 @@ import {
 import { limit, newDraft, plainText, sample, snapshot, splitText, type Content, type Draft } from "../lib/document";
 import { pushDocument, signOut, watchDocuments, watchUser, type User } from "../lib/firebase";
 import { listDrafts, saveDraft } from "../lib/storage";
+import Version from "./version";
 import { merge, sampleId } from "../lib/sync";
 import { ExportForm, GoogleForm, GoogleMark, ImportForm, Modal } from "./dialogs";
 import Editor from "./editor";
@@ -176,6 +177,7 @@ export default function Page() {
           <button onClick={() => show("documents")}><FolderOpen />Documenti</button>
         </nav>
         <div className="ml-auto flex items-center gap-3">
+          <Version />
           <button className="icon" title={dark ? "Tema chiaro" : "Tema scuro"} onClick={() => {
             setDark(!dark);
             try { localStorage.setItem("revisio-theme", dark ? "light" : "dark"); } catch {}
