@@ -46,7 +46,7 @@ In **Impostazioni** si trovano anche l’indirizzo del servizio di scrittura, co
 
 ## Uso e conservazione dei dati
 
-- **Importa testo** crea un nuovo documento da testo incollato o da un file UTF-8 `.txt` o `.md`. Il Markdown resta testo semplice. Limiti: 100.000 caratteri UTF-16 e 500 paragrafi.
+- **Importa testo** crea un nuovo documento da testo incollato, da un file Word `.docx` o da un file UTF-8 `.txt` o `.md`. Di un `.docx` viene letto il solo testo, capoverso per capoverso, nel browser: formattazione, numeri degli elenchi, note a piè di pagina e immagini non passano, e il testo cancellato nelle revisioni resta fuori. **Crea e programma la scrittura** apre subito il percorso della scrittura programmata. Il Markdown resta testo semplice. Limiti: 100.000 caratteri UTF-16 e 500 paragrafi.
 - **Testi** mostra il testo aperto in tre schede: **Testo** (l’editor), **Versioni locali** e **Revisione**. **Tutti i testi** porta all’elenco, da cui si riapre un testo salvato o se ne crea uno nuovo. Ogni modifica viene salvata in IndexedDB e, con l’accesso Google, in Firestore. Non lavorare sulla stessa bozza in più schede contemporaneamente.
 - Nella scheda **Revisione**, **Conferma e avanza** (`Ctrl+Invio` o `⌘+Invio`) segna il paragrafo come rivisto. Una nuova modifica annulla la conferma di quel paragrafo.
 - **Versioni locali** conserva fino a 100 versioni per testo (da non confondere con la cronologia delle versioni di Google Docs), raggruppando la digitazione dopo una pausa di 1,5 secondi. Per confrontare, scegli una versione precedente: le eliminazioni sono barrate e le aggiunte sottolineate. Il ripristino crea una nuova versione se il contenuto cambia.
@@ -137,7 +137,7 @@ Puoi chiudere Revisio a scrittura avviata: prosegue dai server di Google.
 ## Struttura del progetto
 
 - `app/` — interfaccia: struttura e navigazione (`page.tsx`), editor, versioni locali, calendario e tempi (`planner.tsx`), percorso guidato e Monitor della scrittura programmata (`writing.tsx`), vista per l’aula (`aula.tsx`), guida illustrata (`guide.tsx`, immagini in `public/guida`), impostazioni (`settings.tsx`), manifest e icone dell’app installabile.
-- `lib/` — logica: documenti e versioni (`document.ts`), piano e timer (`planning.ts`), chiamata al servizio (`drip.ts`), alterazioni con Claude o Gemini (`alter.ts`), ricostruzione del documento dagli eventi (`replay.ts`), cartelle e file di Google Drive (`drive.ts`, `app/drive.tsx`), Firebase (`firebase.ts`), fusione dei documenti sincronizzati (`sync.ts`), esportazione (`google.ts`), impostazioni del browser (`settings.ts`), archivio locale (`storage.ts`).
+- `lib/` — logica: documenti e versioni (`document.ts`), piano e timer (`planning.ts`), chiamata al servizio (`drip.ts`), alterazioni con Claude o Gemini (`alter.ts`), ricostruzione del documento dagli eventi (`replay.ts`), cartelle e file di Google Drive (`drive.ts`, `app/drive.tsx`), lettura dei file Word (`docx.ts`), Firebase (`firebase.ts`), fusione dei documenti sincronizzati (`sync.ts`), esportazione (`google.ts`), impostazioni del browser (`settings.ts`), archivio locale (`storage.ts`).
 - `apps-script/` — il servizio di scrittura da installare in Google Apps Script.
 - `scripts/firebase-setup.sh`, `firebase.json`, `firestore.rules` — pubblicazione e regole di accesso.
 - `public/` — icone e service worker. `tests/` — test eseguiti con `npm test`.

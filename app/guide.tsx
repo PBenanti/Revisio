@@ -75,7 +75,7 @@ const chapters: { title: string; lead: string; body: ReactNode }[] = [
     lead: "Cinque passi, con un riepilogo sempre visibile. Le scelte restano salvate insieme al testo.",
     body: <>
       <h3>1. Testo</h3>
-      <p>È il testo aperto in quel momento, già finito. Il servizio riceve quello presente all’avvio: le modifiche fatte dopo non arrivano al documento.</p>
+      <p>È il testo aperto in quel momento, già finito. Per partire da un file Word, in <strong>Testi → Importa testo</strong> carica il <code>.docx</code> e scegli <strong>Crea e programma la scrittura</strong>: passa il solo testo, senza formattazione. Il servizio riceve quello presente all’avvio: le modifiche fatte dopo non arrivano al documento.</p>
       <h3>2. Destinazione</h3>
       <Figure name="destinazione" alt="Il passo Destinazione" keys={[
         <><strong>Nuovo o esistente.</strong> Un documento nuovo nasce nella cartella aperta in quel momento; uno esistente si sceglie dall’elenco.</>,

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState } from "react";
 import { Copy, Download, ExternalLink, FileText, Plus, Upload, X } from "lucide-react";
 import { limit, newDraft, plainText, type Draft } from "../lib/document";
+import { readDocx } from "../lib/docx";
 import { publish } from "../lib/google";
 
 export function GoogleMark() {
@@ -34,26 +35,35 @@ export function Modal({ title, close, children, busy = false }: {
   </dialog>;
 }
 
-export function ImportForm({ open }: { open: (draft: Draft) => void }) {
+export function ImportForm({ open }: { open: (draft: Draft, section?: "scrittura") => void }) {
   const [title, setTitle] = useState("");
   const [text, setText] = useState("");
   const [error, setError] = useState("");
   const [reading, setReading] = useState(false);
+  const [note, setNote] = useState("");
   const invalid = text.length > limit || text.split(/\n+/).length > 500;
 
   async function read(file: File) {
     setError("");
-    if (!/\.(txt|md)$/i.test(file.name) || file.size > limit * 4) {
-      setError("Scegli un file .txt o .md di massimo 100.000 caratteri.");
+    const word = /\.docx$/i.test(file.name);
+    if (/\.doc$/i.test(file.name)) {
+      setError("Il vecchio formato .doc non è leggibile: in Word salva il file come .docx.");
+      return;
+    }
+    if (!/\.(txt|md|docx)$/i.test(file.name) || file.size > (word ? 25_000_000 : limit * 4)) {
+      setError("Scegli un file .docx, .txt o .md di massimo 100.000 caratteri.");
       return;
     }
     setReading(true);
+    setNote("");
     try {
-      const source = new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+      const source = word ? await readDocx(await file.arrayBuffer()) : new TextDecoder("utf-8", { fatal: true }).decode(await file.arrayBuffer());
+      if (!source.trim()) throw new Error("Il documento non contiene testo.");
       setText(source.replace(/\r\n?/g, "\n"));
       setTitle(file.name.replace(/\.[^.]+$/, "").slice(0, 120));
-    } catch {
-      setError("File non leggibile. Usa la codifica UTF-8.");
+      if (word) setNote("Importato il solo testo: formattazione, numeri degli elenchi, note e immagini non passano.");
+    } catch (e) {
+      setError(word ? (e as Error).message : "File non leggibile. Usa la codifica UTF-8.");
     } finally {
       setReading(false);
     }
@@ -67,8 +77,8 @@ export function ImportForm({ open }: { open: (draft: Draft) => void }) {
       e.preventDefault();
       if (e.dataTransfer.files[0]) void read(e.dataTransfer.files[0]);
     }}>
-      <Upload size={21} /> Carica o trascina un file .txt o .md
-      <input type="file" className="sr-only" accept=".txt,.md" disabled={reading} onChange={e => {
+      <Upload size={21} /> Carica o trascina un file .docx, .txt o .md
+      <input type="file" className="sr-only" accept=".docx,.txt,.md,application/vnd.openxmlformats-officedocument.wordprocessingml.document" disabled={reading} onChange={e => {
         if (e.target.files?.[0]) void read(e.target.files[0]);
         e.target.value = "";
       }} />
@@ -76,7 +86,11 @@ export function ImportForm({ open }: { open: (draft: Draft) => void }) {
     <label>Titolo<input maxLength={120} value={title} onChange={e => setTitle(e.target.value)} placeholder="Senza titolo" /></label>
     <label>Testo<textarea value={text} onChange={e => setText(e.target.value)} rows={6} placeholder="Incolla il testo qui…" /></label>
     {(invalid || error) && <p role="alert">{invalid ? "Massimo 100.000 caratteri e 500 paragrafi." : error}</p>}
-    <button className="primary" disabled={!text.trim() || invalid || reading}><Plus />Crea documento</button>
+    {note && <small>{note}</small>}
+    <div className="flex flex-wrap gap-3">
+      <button className="primary" disabled={!text.trim() || invalid || reading}><Plus />Crea documento</button>
+      <button type="button" className="secondary" disabled={!text.trim() || invalid || reading} onClick={() => open(newDraft(title, text), "scrittura")}>Crea e programma la scrittura</button>
+    </div>
   </form>;
 }
 

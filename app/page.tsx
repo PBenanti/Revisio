@@ -330,7 +330,7 @@ export default function Page() {
     </main>
 
     {panel && <Modal key={panel} title={labels[panel]} busy={busy} close={() => setPanel(null)}>
-      {panel === "import" && <ImportForm open={open} />}
+      {panel === "import" && <ImportForm open={(draft, target) => { open(draft, target); if (target) setSection(target); }} />}
       {panel === "rename" && <form className="stack" onSubmit={e => {
         e.preventDefault();
         const name = String(new FormData(e.currentTarget).get("title")).trim();
