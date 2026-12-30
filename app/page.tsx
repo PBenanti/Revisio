@@ -17,6 +17,7 @@ import Versions, { dateLabel } from "./history";
 import Planner, { SessionTimer } from "./planner";
 import Settings from "./settings";
 import Version from "./version";
+import Writing, { states } from "./writing";
 
 const labels = { import: "Importa testo", export: "Esporta il testo", rename: "Rinomina il testo" };
 type Panel = keyof typeof labels;
@@ -38,10 +39,12 @@ export default function Page() {
   const [section, setSection] = useState<Section>("testi");
   const [listing, setListing] = useState(false);
   const [tab, setTab] = useState<Tab>("testo");
+  const [choosing, setChoosing] = useState(false);
   const [startAt, setStartAt] = useState<number>();
   const [panel, setPanel] = useState<Panel | null>(null);
   const [busy, setBusy] = useState(false);
-  const [token, setToken] = useState("");
+  // NEXT_PUBLIC_TEST_TOKEN esiste solo nelle prove automatiche dell’interfaccia, con Google simulato.
+  const [token, setToken] = useState(process.env.NEXT_PUBLIC_TEST_TOKEN ?? "");
   const [expires, setExpires] = useState(0);
   const [saved, setSaved] = useState<"saving" | "saved" | "error">("saving");
   const [warning, setWarning] = useState("");
@@ -161,10 +164,10 @@ export default function Page() {
     setTab(index === undefined ? "testo" : "revisione");
   }
 
-  function open(next: Draft) {
+  function open(next: Draft, target: Section = "testi") {
     past.current = [];
     future.current = [];
-    edit();
+    if (target === "testi") edit();
     setWarning("");
     setDrafts([{ ...snapshot(next), updated: Date.now() }, ...drafts.filter(d => d.id !== next.id).map(d => snapshot(d))]);
     setPanel(null);
@@ -287,8 +290,7 @@ export default function Page() {
           {editor(true)}
           <details className="calendar" open={!doc.plan}>
             <summary>Calendario e timer di revisione</summary>
-            <Planner key={doc.id} doc={doc} save={savePlan} saveDrip={saveDrip} mode="revisione"
-              token={token} login={login} openSettings={() => go("impostazioni")} edit={edit} />
+            <Planner key={doc.id} doc={doc} save={savePlan} edit={edit} />
           </details>
         </>}
       </>}
@@ -298,11 +300,17 @@ export default function Page() {
           <div className="min-w-0">
             <h1>Scrittura programmata</h1>
             <div className="metadata flex items-center"><span>Testo: <strong>{doc.title}</strong></span><span>{words} parole</span>
-              <span><button className="link" onClick={() => { setSection("testi"); setListing(true); }}>Cambia testo</button></span></div>
+              {drafts.length > 1 && <span><button className="link" onClick={() => setChoosing(!choosing)}>{choosing ? "Chiudi l’elenco" : "Tutte le scritture"}</button></span>}</div>
           </div>
         </div>
-        <Planner key={doc.id} doc={doc} save={savePlan} saveDrip={saveDrip} mode="scrittura"
-          token={token} login={login} openSettings={() => go("impostazioni")} edit={edit} />
+        {choosing && <ul className="texts">
+          {drafts.map(d => <li key={d.id}><button className="card" onClick={() => { setChoosing(false); if (d.id !== doc.id) open(d, "scrittura"); }}>
+            <strong>{d.title}</strong>
+            <span>{states[d.drip?.started ? d.drip.state ?? "active" : "none"]}{d.drip?.started ? ` · avviata ${dateLabel(d.drip.started)}` : ""}</span>
+            <small>{count(d)} parole{d.id === doc.id ? " · aperto" : ""}</small>
+          </button></li>)}
+        </ul>}
+        {!choosing && <Writing key={doc.id} doc={doc} token={token} login={login} go={go} save={saveDrip} />}
       </>}
 
       {section === "aula" && <>

@@ -80,11 +80,12 @@ function availableSlots(s: Settings, start: number) {
   return slots;
 }
 
-export function schedule(s: Settings, paragraphs: Paragraph[]): { error?: string; sessions: Session[] } {
+// shortest: durata minima in minuti. La scrittura programmata ammette dimostrazioni brevi.
+export function schedule(s: Settings, paragraphs: Paragraph[], shortest = 30): { error?: string; sessions: Session[] } {
   const invalid = (error: string) => ({ error, sessions: [] });
   const start = new Date(s.start).getTime();
   if (!Number.isFinite(start) || localDateTime(new Date(start)) !== s.start) return invalid("Scegli una data e un’ora di inizio valide.");
-  if (!Number.isInteger(s.duration) || s.duration < 30 || s.duration > 10080) return invalid("La durata deve essere compresa tra 30 e 10.080 minuti.");
+  if (!Number.isInteger(s.duration) || s.duration < shortest || s.duration > 10080) return invalid(`La durata deve essere compresa tra ${shortest} e 10.080 minuti.`);
   if (!Number.isInteger(s.work) || s.work < 5 || s.work > 120) return invalid("Imposta sessioni da 5 a 120 minuti.");
   if (!Number.isInteger(s.pause) || s.pause < 0 || s.pause > 60) return invalid("Imposta una pausa da 0 a 60 minuti.");
   if (!s.days.length) return invalid("Seleziona almeno un giorno.");

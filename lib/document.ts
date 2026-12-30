@@ -1,5 +1,5 @@
 import type { Rhythm } from "./drip";
-import type { Plan } from "./planning";
+import type { Plan, Settings } from "./planning";
 
 export type Paragraph = { text: string; gap: string; reviewed: boolean };
 export type Version = { title: string; text: string; at: number };
@@ -10,7 +10,12 @@ export type Draft = Content & {
   updated: number;
   plan?: Plan;
   google?: { id: string; revision: string; length: number };
-  drip?: { rhythm: Rhythm; log: boolean; target?: string; started?: number; docId?: string; sheetId?: string };
+  drip?: {
+    rhythm: Rhythm; log: boolean; target?: string; started?: number; docId?: string; sheetId?: string;
+    // scelte del percorso guidato e ultimo stato noto della scrittura
+    profile?: string; targetName?: string; times?: Settings; immediate?: boolean; provider?: "none" | "claude" | "gemini";
+    state?: "none" | "active" | "done" | "stopped" | "failed";
+  };
 };
 
 export const limit = 100_000;

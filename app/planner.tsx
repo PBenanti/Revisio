@@ -11,7 +11,6 @@ import {
   type Plan, type Settings,
 } from "../lib/planning";
 import { Modal } from "./dialogs";
-import Drip from "./drip";
 import "./planner.css";
 
 const days = ["Domenica", "Lunedì", "Martedì", "Mercoledì", "Giovedì", "Venerdì", "Sabato"];
@@ -63,13 +62,9 @@ export function SessionTimer({ plan, save }: { plan: Plan; save: (plan: Plan) =>
 
 type PlannerProps = {
   doc: Draft; save: (plan?: Plan) => void; edit: (index: number) => void;
-  saveDrip: (id: string, drip: Draft["drip"]) => void;
-  token: string; login: () => Promise<string | undefined>; openSettings: () => void;
-  // "revisione": calendario e timer; "scrittura": tempi e scrittura programmata.
-  mode: "revisione" | "scrittura";
 };
 
-export default function Planner({ doc, save, saveDrip, token, login, openSettings, mode, edit }: PlannerProps) {
+export default function Planner({ doc, save, edit }: PlannerProps) {
   const { plan, paragraphs } = doc;
   const [settings, setSettings] = useState(() => plan?.settings ?? defaults());
   const [custom, setCustom] = useState(() => !periods.some(([value]) => value === settings.duration));
@@ -90,8 +85,8 @@ export default function Planner({ doc, save, saveDrip, token, login, openSetting
     setCustom(!periods.some(([value]) => value === next.duration));
   }
 
-  return <div className={`planner ${plan ? "" : "new-plan"} ${mode}`}>
-    {mode === "revisione" && <section className="agenda card">
+  return <div className={plan ? "planner" : "planner new-plan"}>
+    <section className="agenda card">
       <div className="agenda-header">
         <h2><CalendarDays className="accent" size={21} />{preview ? "Anteprima del piano" : "Calendario di revisione"}</h2>
         {!error && <>
@@ -128,12 +123,12 @@ export default function Planner({ doc, save, saveDrip, token, login, openSetting
         </div>}
       <p className="plan-notice">{preview ? "Salva il piano per aprire i blocchi nell’editor e utilizzare il timer." :
         "Apri una sessione e conferma i paragrafi nell’editor. Il timer non modifica il testo né lo stato di revisione."}</p>
-    </section>}
+    </section>
     <form className="settings card" onSubmit={e => {
       e.preventDefault();
       if (!error && preview) save({ settings, clock: newClock(settings) });
     }}>
-      <h2><SlidersHorizontal className="accent" size={19} />{mode === "scrittura" ? "Tempi" : "Impostazioni del piano"}</h2>
+      <h2><SlidersHorizontal className="accent" size={19} />Impostazioni del piano</h2>
       <div className="start-date">
         <label htmlFor="plan-start">Inizio · ora locale</label>
         <span className="flex gap-2">
@@ -186,9 +181,6 @@ export default function Planner({ doc, save, saveDrip, token, login, openSetting
         {preview ? "Annulla modifiche" : "Rimuovi piano"}
       </button>}
     </form>
-    {mode === "scrittura" && (plan && !preview && !error ?
-      <Drip doc={doc} sessions={sessions} token={token} login={login} openSettings={openSettings} save={saveDrip} /> :
-      <section className="card drip"><h2>Scrittura programmata su Google Docs</h2><p>Imposta i tempi e premi «{plan ? "Aggiorna piano" : "Salva piano"}»: qui compariranno destinazione, ritmo e avvio.</p></section>)}
     {remove && <Modal title="Rimuovere il piano?" close={() => setRemove(false)}>
       <p>Il timer e il calendario saranno rimossi. Il testo e le conferme di revisione resteranno invariati.</p>
       <button className="primary" onClick={() => { save(undefined); reset(defaults()); setRemove(false); }}>Rimuovi piano</button>

@@ -5,7 +5,7 @@ import type { Session } from "./planning";
 // apps-script), che lo scrive a frammenti in un documento Google secondo il piano.
 // Revisio lo chiama con l'API di Apps Script e l'accesso OAuth dell'utente.
 
-export type Rhythm = { speed: number; jitter: number; typos: number; rethinks: number; words: number; sweep: boolean };
+export type Rhythm = { speed: number; jitter: number; typos: number; rethinks: number; words: number; sweep: boolean; steady?: boolean };
 export type Stint = { start: number; end: number; from: number; to: number };
 export type Status = {
   state: "none" | "active" | "done" | "stopped" | "failed";
@@ -15,8 +15,21 @@ export type Status = {
   version?: number; events?: number; beat?: number; stalled?: boolean;
 };
 
+// Profili di stesura: punti di partenza che i cursori possono poi modificare.
+export const profiles = {
+  demo: { label: "Demo dal vivo", note: "Un gesto ogni pochi secondi, senza soste: per far vedere subito qualcosa in aula.",
+    rhythm: { speed: 45, jitter: 0.3, typos: 0.08, rethinks: 0.12, words: 1, sweep: true, steady: true } },
+  lineare: { label: "Lineare", note: "Solo aggiunte in coda, ritmo regolare, nessun errore. Serve da confronto.",
+    rhythm: { speed: 35, jitter: 0.1, typos: 0, rethinks: 0, words: 3, sweep: false, steady: true } },
+  naturale: { label: "Naturale", note: "Raffiche e soste, refusi corretti, revisione a fine sessione.",
+    rhythm: { speed: 35, jitter: 0.45, typos: 0.04, rethinks: 0.05, words: 1, sweep: true, steady: false } },
+  tormentata: { label: "Tormentata", note: "Molti ripensamenti e riscritture, come una prima stesura difficile.",
+    rhythm: { speed: 28, jitter: 0.75, typos: 0.07, rethinks: 0.25, words: 1, sweep: true, steady: false } },
+} satisfies Record<string, { label: string; note: string; rhythm: Rhythm }>;
+export type Profile = keyof typeof profiles;
+
 // Versione di apps-script/Code.gs che questa app si aspetta.
-export const serviceVersion = 3;
+export const serviceVersion = 4;
 
 // Un evento della scrittura: [millisecondi, tipo, posizione, caratteri cancellati, testo inserito].
 export type Event = [number, string, number, number, string];

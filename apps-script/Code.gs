@@ -13,7 +13,7 @@ const BUDGET_MS = 50000;  // lavoro massimo per ogni esecuzione del trigger (una
 const MIN_GAP_MS = 1250;  // distanza minima fra due scritture: l'API Docs ne ammette circa una al secondo
 const CHUNK = 2500;       // caratteri per proprietà (limite: 9 KB per valore)
 const MAX_DELAY_MS = 30000; // nessuna attesa può superare il lavoro di un'esecuzione
-const VERSION = 3;         // versione del servizio: Revisio avvisa quando Code.gs va aggiornato
+const VERSION = 4;         // versione del servizio: Revisio avvisa quando Code.gs va aggiornato
 const NAP_MS = 2000;       // le attese sono spezzate, per rispondere presto a «Prossimo gesto adesso»
 const UNSUPPORTED = /[\u0000-\u0008\u000c-\u001f\ue000-\uf8ff]/;
 
@@ -201,7 +201,9 @@ function rhythm_(r) {
   return {
     speed: num(r.speed, 35, 5, 65), jitter: num(r.jitter, 0.45, 0, 1.2),
     typos: num(r.typos, 0.04, 0, 0.3), rethinks: num(r.rethinks, 0.05, 0, 0.5),
-    words: Math.round(num(r.words, 1, 1, 12)), sweep: r.sweep !== false
+    words: Math.round(num(r.words, 1, 1, 12)), sweep: r.sweep !== false,
+    // steady: ritmo uniforme, senza raffiche e soste (dimostrazioni dal vivo, stesura lineare)
+    steady: !!r.steady
   };
 }
 
@@ -317,7 +319,7 @@ function run_(once) {
       // con la revisione attiva la stesura occupa il 90% della sessione, il resto serve a rileggere
       const span = Math.max(1000, (s.end - s.start) * (r.sweep ? 0.9 : 1));
       const rate = (s.to - s.from) / (span / 1000);
-      const cps = Math.max(r.speed * 5.5 / 60, rate * 1.3);
+      const cps = r.steady ? rate * 1.15 : Math.max(r.speed * 5.5 / 60, rate * 1.3);
       const lead = job.position - (s.from + (s.to - s.from) * Math.min(1, (now - s.start) / span));
       if (job.idle && !forced) {
         const wait = lead / rate * 1000;
@@ -328,7 +330,7 @@ function run_(once) {
         job.idle = false; job.burst = between_(120, 500);
         continue;
       }
-      if (lead > job.burst && now < s.end && !job.idle && !forced) { job.idle = true; note('sosta', job.written, 0, ''); continue; }
+      if (lead > job.burst && now < s.end && !job.idle && !forced && !r.steady) { job.idle = true; note('sosta', job.written, 0, ''); continue; }
       const factor = lead < -cps * 15 ? 0.55 : 1;
 
       // alterazione: in questo punto la prima stesura è diversa dal testo finale

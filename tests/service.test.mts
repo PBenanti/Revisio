@@ -5,7 +5,7 @@ import vm from "node:vm";
 import { splitText, plainText } from "../lib/document.ts";
 import { defaults, localDateTime, schedule } from "../lib/planning.ts";
 import { defaults as models, locate, propose } from "../lib/alter.ts";
-import { apply, call, deploymentId, documentId, listDocuments, shift, stints, type Event } from "../lib/drip.ts";
+import { apply, call, deploymentId, documentId, listDocuments, profiles, shift, stints, type Event } from "../lib/drip.ts";
 
 // Esegue apps-script/Code.gs con servizi Google simulati e un orologio virtuale.
 function service(start: number, initial = "\n") {
@@ -335,7 +335,30 @@ test("servizio: «Prossimo gesto adesso» scrive subito, anche durante una pausa
   const once = s.body();
   s.forward();
   assert.ok(s.body().length > once.length);
-  assert.equal(s.status().version, 3);
+  assert.equal(s.status().version, 4);
   s.stop();
   assert.throws(() => s.forward(), /Nessuna scrittura/);
+});
+
+test("servizio: una dimostrazione di dieci minuti a ritmo uniforme non fa soste e finisce in tempo", () => {
+  const short = { ...settings, duration: 10, work: 10, pause: 0 };
+  assert.match(schedule(short, paragraphs).error ?? "", /tra 30 e/);
+  const demo = stints(schedule(short, paragraphs, 5).sessions, paragraphs);
+  assert.equal(demo.length, 1);
+  const s = service(start);
+  s.start({ text, stints: demo, rhythm: profiles.demo.rhythm });
+  let next = start + 20_000;
+  for (let i = 0; i < 60 && s.job().state === "active"; ++i) {
+    s.advance(next);
+    s.tick();
+    next += 60_000 * Math.max(1, Math.ceil((s.now() - next) / 60_000));
+  }
+  assert.equal(s.status().state, "done");
+  assert.equal(s.body(), text + "\n");
+  const kinds: string[] = [];
+  for (let from = 0, page = s.log(0); page.events.length; from = page.next, page = s.log(from)) kinds.push(...(page.events as Event[]).map(e => e[1]));
+  assert.ok(!kinds.includes("sosta"));
+  assert.ok(s.now() - start < 14 * 60_000, "finisce entro pochi minuti dalla fine della sessione");
+  // gesti frequenti: in media uno ogni pochi secondi
+  assert.ok(kinds.length > 10 * 60 / 8);
 });

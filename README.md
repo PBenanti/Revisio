@@ -54,7 +54,7 @@ In **Impostazioni** si trovano anche l’indirizzo del servizio di scrittura, co
 
 ## Calendario di revisione e tempi
 
-Lo stesso piano regola il calendario di revisione (scheda **Revisione**, in fondo) e i tempi della scrittura programmata (riquadro **Tempi**).
+Il calendario di revisione sta nella scheda **Revisione**, in fondo. È indipendente dai tempi della scrittura programmata.
 
 1. Apri il piano e scegli l’inizio in ora locale e la durata complessiva (30 minuti–7 giorni). La durata include le ore non lavorative. Imposta sessioni di 5–120 minuti e una pausa minima di 0–60 minuti.
 2. Seleziona i giorni ammessi ed eventualmente una fascia oraria nella stessa giornata. Il calendario include solo sessioni intere. Se non ce ne sono, amplia la finestra o riduci la durata della sessione.
@@ -71,7 +71,7 @@ Revisio può far «scrivere» un testo già pronto in un documento Google a picc
 
 - **Accesso e documento.** Revisio si collega al tuo account Google con OAuth (tramite Firebase) e la scrittura opera su un solo documento: quello di cui incolli l’indirizzo o l’ID (`documentId`), oppure uno nuovo creato per l’occasione. Le modifiche passano dall’API di Google Docs (`documents.batchUpdate`).
 - **Coda remota e scheduler.** All’avvio il testo e il piano vengono accodati su un servizio Google Apps Script installato nel tuo account (cartella `apps-script`). Un trigger a tempo lo attiva ogni minuto dai server di Google: dopo l’avvio il computer può restare spento.
-- **Unità e durata.** La bozza già pronta viene divisa in sessioni secondo il piano, su una durata complessiva da 30 minuti a una settimana; dentro ogni sessione il servizio inserisce parole singole o blocchi di parole, fino al numero massimo che indichi.
+- **Unità e durata.** La bozza già pronta viene divisa in sessioni secondo i tempi scelti, su una durata complessiva da 10 minuti a una settimana; dentro ogni sessione il servizio inserisce parole singole o blocchi di parole, fino al numero massimo che indichi.
 - **Non solo accodamenti.** La scrittura non è una sequenza lineare di aggiunte. Il servizio inserisce sequenze intermedie: refusi cancellati e riscritti, piccole correzioni (una parola o un giro di frase scritto in un modo e subito sostituito), ripensamenti a fine frase. A fine sessione esegue una revisione: torna indietro nel documento, dall’alto in basso, e corregge i passi lasciati in bozza e i refusi sfuggiti.
 - **Pause e fasce orarie.** Tra un inserimento e l’altro passano pause variabili: l’irregolarità del ritmo, le soste tra una raffica e la successiva, le attese a fine frase e a fine capoverso. Le sessioni cadono solo nei giorni e nella fascia oraria scelti nel piano, e fuori da quelle non viene scritto nulla.
 
@@ -96,16 +96,22 @@ Quando `Code.gs` cambia, incolla la nuova versione nell’editor e pubblica: **E
 
 ### Uso
 
-1. Importa il testo, apri **Scrittura programmata**, imposta i **Tempi** e salva il piano. L’inizio non può essere trascorso da più di cinque minuti: usa il pulsante **Ora**.
-2. In **Documento di destinazione** scegli dove scrivere: **Scegli da Google Docs** apre l’elenco dei tuoi documenti, dal più recente, con la ricerca per titolo; in alternativa incolla l’indirizzo o l’ID, oppure lascia vuoto per creare un documento nuovo. **Usa il documento dell’ultima scrittura** ripropone quello su cui il servizio ha già scritto. In un documento che contiene già del testo la scrittura comincia in fondo, da un nuovo capoverso.
-3. Regola il ritmo: velocità di battitura, irregolarità, percentuale di refusi poi corretti e di ripensamenti (le ultime parole di una frase cancellate e riscritte), parole per inserimento (1 per parole singole, di più per blocchi di lunghezza variabile). Revisio indica le parole al minuto che ogni sessione richiede e segnala i piani non credibili.
-4. In **Alterazioni della stesura** scegli se attivare la revisione di fine sessione e quale modello usare:
-   - **Nessuno**: refusi e ripensamenti meccanici; una parte dei refusi resta nel testo fino alla revisione.
-   - **Claude** o **Gemini**: la chiave API ed eventualmente il nome del modello si impostano una volta in Impostazioni (predefiniti: `claude-sonnet-5-6` e `gemini-helium`). All’avvio il modello legge il testo e indica i punti in cui una prima stesura plausibile sarebbe stata diversa; Revisio li colloca nel testo, scarta quelli che non reggono e ne mostra l’elenco, con la bozza barrata e la versione finale. Circa metà viene corretta subito, l’altra metà nella revisione.
-5. Premi **Avvia scrittura**. La prima scrittura arriva entro un minuto. **Ferma** interrompe la scrittura.
-   - **Prossimo gesto adesso** fa scattare subito il gesto successivo, saltando la sosta o la pausa in corso: serve in aula, per non lasciare gli studenti davanti a uno schermo fermo. Risponde in pochi secondi.
-   - A ogni avvio il servizio crea un foglio Google, il **registro di scrittura**, con una riga per gesto: istante, tipo (scrittura, refuso, cancellazione, bozza, correzione, ripensamento, revisione, sosta), posizione, caratteri cancellati e testo inserito. Applicando le righe in ordine si ricostruisce il documento in ogni istante: è il riferimento per i test di rilevamento e la fonte da cui Revisio legge gli eventi.
-6. Una scrittura fermata o interrotta si può continuare: aggiorna l’inizio del piano e premi **Riprendi dal punto raggiunto**. Il servizio prosegue nello stesso documento, con un nuovo piano per il solo testo che resta, e alla prima fine di sessione rivede anche i passi rimasti in bozza. La ripresa richiede che il testo in Revisio non sia cambiato dopo l’avvio.
+**Scrittura programmata** è un percorso in cinque passi, con un riepilogo sempre visibile. Le scelte restano salvate con il testo.
+
+1. **Testo.** Il testo aperto, già finito, che il servizio farà comparire nel documento.
+2. **Destinazione.** Un documento nuovo oppure uno esistente, scelto dall’elenco dei tuoi documenti Google (dal più recente, con ricerca per titolo) o incollandone l’indirizzo. In un documento che contiene già del testo la scrittura comincia in fondo, da un nuovo capoverso.
+3. **Tempi.** **Avvia subito** oppure un inizio programmato; durata complessiva da 10 minuti (per una dimostrazione) a una settimana; durata delle sessioni e delle pause; giorni e fascia oraria. L’anteprima mostra le sessioni e le parole al minuto richieste, e segnala i piani non credibili. Questi tempi sono indipendenti dal calendario di revisione.
+4. **Stesura.** Quattro profili: **Demo dal vivo** (un gesto ogni pochi secondi, senza soste), **Lineare** (solo aggiunte in coda, per confronto), **Naturale** (raffiche e soste, refusi, revisione di fine sessione), **Tormentata** (molti ripensamenti). **Regola i dettagli** apre i cursori: velocità, regolarità, refusi, ripensamenti, parole per inserimento, ritmo uniforme, revisione di fine sessione. Qui si sceglie anche il modello per la prima stesura (nessuno, Claude, Gemini; chiavi in Impostazioni): **Genera l’anteprima delle alterazioni** interroga il modello una sola volta e mostra l’elenco, con la bozza barrata e la versione finale; togliendo la spunta se ne escludono alcune. All’avvio l’anteprima viene riusata.
+5. **Avvio.** Una lista di controlli (testo, Google, servizio e sua versione, tempi, destinazione, chiave del modello) indica che cosa manca, con il collegamento per rimediare. Poi **Avvia adesso** o **Programma la scrittura**.
+
+Dopo l’avvio la sezione mostra il **Monitor**: stato e avanzamento, l’elenco dei gesti man mano che avvengono (scrittura, refuso, cancellazione, bozza, correzione, ripensamento, revisione, sosta), i conteggi e i comandi.
+
+- **Prossimo gesto adesso** fa scattare subito il gesto successivo, saltando la sosta o la pausa in corso: serve in aula. Risponde in pochi secondi.
+- **Ferma** sospende; **Riprendi dal punto raggiunto** continua nello stesso documento, con i tempi impostati, per il solo testo che resta, e alla prima fine di sessione rivede anche i passi rimasti in bozza. La ripresa richiede che il testo non sia cambiato dopo l’avvio.
+- **Nuova scrittura** riapre il percorso. **Tutte le scritture** elenca i testi con lo stato della loro scrittura.
+- A ogni avvio il servizio crea un foglio Google, il **registro di scrittura**, con una riga per gesto: istante, tipo, posizione, caratteri cancellati e testo inserito. Applicando le righe in ordine si ricostruisce il documento in ogni istante: è il riferimento per i test di rilevamento e la fonte da cui Revisio legge i gesti.
+
+Puoi chiudere Revisio a scrittura avviata: prosegue dai server di Google.
 
 ### Limiti
 
@@ -120,7 +126,7 @@ Quando `Code.gs` cambia, incolla la nuova versione nell’editor e pubblica: **E
 
 ## Struttura del progetto
 
-- `app/` — interfaccia: struttura e navigazione (`page.tsx`), editor, versioni locali, calendario e tempi (`planner.tsx`), scrittura programmata (`drip.tsx`), impostazioni (`settings.tsx`), manifest e icone dell’app installabile.
+- `app/` — interfaccia: struttura e navigazione (`page.tsx`), editor, versioni locali, calendario e tempi (`planner.tsx`), percorso guidato e Monitor della scrittura programmata (`writing.tsx`), impostazioni (`settings.tsx`), manifest e icone dell’app installabile.
 - `lib/` — logica: documenti e versioni (`document.ts`), piano e timer (`planning.ts`), chiamata al servizio (`drip.ts`), alterazioni con Claude o Gemini (`alter.ts`), Firebase (`firebase.ts`), fusione dei documenti sincronizzati (`sync.ts`), esportazione (`google.ts`), impostazioni del browser (`settings.ts`), archivio locale (`storage.ts`).
 - `apps-script/` — il servizio di scrittura da installare in Google Apps Script.
 - `scripts/firebase-setup.sh`, `firebase.json`, `firestore.rules` — pubblicazione e regole di accesso.
