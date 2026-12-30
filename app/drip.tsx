@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { Droplets, ExternalLink, FileText, FolderSearch, Play, RotateCw, Square, Table } from "lucide-react";
-import { defaults as modelDefaults, locate, propose, quota, type Edit, type Provider } from "../lib/alter";
+import { defaults as modelDefaults, locate, propose, quota, type Edit, type Proposal, type Provider } from "../lib/alter";
 import { plainText, splitText, type Draft } from "../lib/document";
 import {
   call, deploymentId, documentId, driveScope, grace, listDocuments, shift, pace, plausible, rhythmDefaults, serviceScope, stints,
@@ -15,6 +15,9 @@ import { GoogleMark } from "./dialogs";
 const storageKey = "revisio-service";
 const modelKey = "revisio-model";
 type Models = { provider: Provider; keys: { claude: string; gemini: string }; models: { claude: string; gemini: string } };
+// Le proposte del modello restano in memoria finché la pagina è aperta: per lo stesso testo e lo
+// stesso modello la chiamata (a pagamento) parte una volta sola, anche se l'avvio va ripetuto.
+const proposed = new Map<string, Proposal[]>();
 const noModel: Models = { provider: "none", keys: { claude: "", gemini: "" }, models: { claude: "", gemini: "" } };
 const clock = new Intl.DateTimeFormat("it-IT", { weekday: "short", hour: "2-digit", minute: "2-digit" });
 const day = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", year: "numeric" });
@@ -129,9 +132,15 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
         let prepared: Edit[] = [];
         if (ai.provider !== "none") {
           // Il modello propone i punti in cui la prima stesura differisce dal testo finale.
-          setPhase(`${ai.provider === "claude" ? "Claude" : "Gemini"} prepara le alterazioni…`);
           const settings = { provider: ai.provider, key: ai.keys[ai.provider], model: ai.models[ai.provider] };
-          prepared = locate(text, await propose(settings, text, quota(text)), plan);
+          const id = `${settings.provider}\n${settings.model}\n${text}`;
+          let proposals = proposed.get(id);
+          if (!proposals) {
+            setPhase(`${ai.provider === "claude" ? "Claude" : "Gemini"} prepara le alterazioni…`);
+            proposals = await propose(settings, text, quota(text));
+            proposed.set(id, proposals);
+          }
+          prepared = locate(text, proposals, plan);
         }
         setEdits(ai.provider === "none" ? undefined : prepared);
         setPhase("Invio al servizio…");
@@ -237,7 +246,8 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
         <small>All’avvio il testo viene inviato a {ai.provider === "claude" ? "Anthropic" : "Google"} dal tuo browser: il modello propone i punti in cui una prima stesura sarebbe stata diversa. La chiave resta in questo browser e non viene sincronizzata.</small>
       </>}
       {edits && <>
-        <small>{edits.length} alterazioni generate: {edits.filter(e => !e.sweep).length} corrette subito, {edits.filter(e => e.sweep).length} nella revisione di fine sessione.</small>
+        <small>{edits.length} alterazioni generate con una sola chiamata al modello: {edits.filter(e => !e.sweep).length} corrette subito, {edits.filter(e => e.sweep).length} nella revisione di fine sessione. Un nuovo avvio sullo stesso testo le riusa.</small>
+        <button className="secondary" onClick={() => { proposed.clear(); setEdits(undefined); }}>Scarta e rigenera al prossimo avvio</button>
         <ul className="edit-list">
           {edits.map(edit => <li key={edit.at}><del>{edit.draft}</del> <ins>{plainText(doc).substr(edit.at, edit.len)}</ins><small>{edit.sweep ? "revisione" : "subito"}</small></li>)}
         </ul>
