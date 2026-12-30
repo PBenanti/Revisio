@@ -12,6 +12,7 @@ import { readTheme, writeTheme, type Theme } from "../lib/settings";
 import { listDrafts, saveDraft } from "../lib/storage";
 import { merge, sampleId } from "../lib/sync";
 import { ExportForm, ImportForm, Modal } from "./dialogs";
+import Aula from "./aula";
 import Editor from "./editor";
 import Versions, { dateLabel } from "./history";
 import Planner, { SessionTimer } from "./planner";
@@ -313,14 +314,7 @@ export default function Page() {
         {!choosing && <Writing key={doc.id} doc={doc} token={token} login={login} go={go} save={saveDrip} />}
       </>}
 
-      {section === "aula" && <>
-        <div className="heading"><h1>Aula</h1></div>
-        <section className="card panel soon">
-          <h2><Presentation className="accent" size={20} />In arrivo</h2>
-          <p>Qui comparirà la vista da proiettare: il documento che si scrive, con refusi, correzioni e bozze evidenziati, e il confronto tra ciò che la cronologia di Google fa credere e ciò che è accaduto. Dal vivo oppure in riproduzione, con tema scuro o chiaro.</p>
-          <p>Per ora la scrittura si segue da <button className="link" onClick={() => go("scrittura")}>Scrittura programmata</button> e nel documento Google.</p>
-        </section>
-      </>}
+      {section === "aula" && <Aula token={token} texts={drafts.map(d => ({ title: d.title, started: d.drip?.started }))} login={login} go={go} />}
 
       {section === "guida" && <>
         <div className="heading"><h1>Guida</h1></div>

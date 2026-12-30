@@ -36,7 +36,7 @@ Apri l’indirizzo pubblicato in Chrome o Edge e scegli **Installa Revisio** nel
 
 ## Accesso Google e sincronizzazione
 
-L’app ha cinque sezioni, nella barra laterale (in basso su telefono): **Testi**, **Scrittura programmata**, **Aula**, **Guida** e **Impostazioni**. Aula e Guida sono in preparazione.
+L’app ha cinque sezioni, nella barra laterale (in basso su telefono): **Testi**, **Scrittura programmata**, **Aula**, **Guida** e **Impostazioni**. La Guida è in preparazione.
 
 L’accesso a Google si fa in **Impostazioni → Account Google**, ed è uno solo per tutta l’app. Da quel momento i testi si sincronizzano in Firestore tra i dispositivi su cui accedi con lo stesso account: vince la modifica più recente, quindi non lavorare sulla stessa bozza su due dispositivi insieme. La cronologia delle versioni non viene sincronizzata e resta su ciascun dispositivo. Il testo di esempio viene caricato solo dopo che lo hai modificato.
 
@@ -113,6 +113,16 @@ Dopo l’avvio la sezione mostra il **Monitor**: stato e avanzamento, l’elenco
 
 Puoi chiudere Revisio a scrittura avviata: prosegue dai server di Google.
 
+### Aula
+
+**Aula** (o **Mostra in aula** dal Monitor) apre la vista da proiettare. Occupa tutta la finestra e non mostra account, chiavi né dati tecnici.
+
+- A sinistra il documento com’è in questo momento, ricostruito dal registro: i segni distinguono il refuso corretto, la correzione immediata, la bozza in attesa di revisione e il passo rivisto a fine sessione; il testo appena cancellato resta visibile, barrato, per qualche secondo. I segni differiscono per colore e per tratto.
+- A destra **Che cosa racconta la cronologia** mette a confronto ciò che la cronologia di Google fa credere («Sembra») e ciò che è accaduto («In realtà»), con i conteggi e gli ultimi gesti.
+- **Dal vivo** segue la scrittura in corso; **Prossimo gesto adesso**, o la barra spaziatrice, fa scattare subito il gesto successivo.
+- **Rivedi dall’inizio** riproduce la scrittura, anche conclusa: avvio e pausa (barra spaziatrice), cursore per tornare su un passaggio, velocità 1×, 5× o 20×. Le attese lunghe sono accorciate a quindici secondi.
+- Il tema è scuro; il pulsante con il sole passa a un tema chiaro ad alto contrasto, per le aule luminose. **A−** e **A+** regolano la grandezza del testo. A mezza larghezza la vista si dispone su una colonna, per affiancarla alla cronologia delle versioni aperta in Google Docs.
+
 ### Limiti
 
 - Il servizio scrive una o più parole per volta, non singoli tasti, perché l’API di Google Docs ammette circa una scrittura al secondo per utente. La dimensione delle revisioni è quindi un indizio rilevabile.
@@ -126,8 +136,8 @@ Puoi chiudere Revisio a scrittura avviata: prosegue dai server di Google.
 
 ## Struttura del progetto
 
-- `app/` — interfaccia: struttura e navigazione (`page.tsx`), editor, versioni locali, calendario e tempi (`planner.tsx`), percorso guidato e Monitor della scrittura programmata (`writing.tsx`), impostazioni (`settings.tsx`), manifest e icone dell’app installabile.
-- `lib/` — logica: documenti e versioni (`document.ts`), piano e timer (`planning.ts`), chiamata al servizio (`drip.ts`), alterazioni con Claude o Gemini (`alter.ts`), Firebase (`firebase.ts`), fusione dei documenti sincronizzati (`sync.ts`), esportazione (`google.ts`), impostazioni del browser (`settings.ts`), archivio locale (`storage.ts`).
+- `app/` — interfaccia: struttura e navigazione (`page.tsx`), editor, versioni locali, calendario e tempi (`planner.tsx`), percorso guidato e Monitor della scrittura programmata (`writing.tsx`), vista per l’aula (`aula.tsx`), impostazioni (`settings.tsx`), manifest e icone dell’app installabile.
+- `lib/` — logica: documenti e versioni (`document.ts`), piano e timer (`planning.ts`), chiamata al servizio (`drip.ts`), alterazioni con Claude o Gemini (`alter.ts`), ricostruzione del documento dagli eventi (`replay.ts`), Firebase (`firebase.ts`), fusione dei documenti sincronizzati (`sync.ts`), esportazione (`google.ts`), impostazioni del browser (`settings.ts`), archivio locale (`storage.ts`).
 - `apps-script/` — il servizio di scrittura da installare in Google Apps Script.
 - `scripts/firebase-setup.sh`, `firebase.json`, `firestore.rules` — pubblicazione e regole di accesso.
 - `public/` — icone e service worker. `tests/` — test eseguiti con `npm test`.
