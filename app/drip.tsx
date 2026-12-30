@@ -99,6 +99,7 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
     try {
       const auth = await signIn(`${exportScope} ${serviceScope} ${driveScope}`);
       connect(auth.access_token, auth.expires_in);
+      return auth.access_token;
     } catch (e) {
       setError((e as Error).message);
     } finally {
@@ -106,10 +107,13 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
     }
   }
 
+  // Senza un accesso valido apre prima la finestra di Google, poi mostra l'elenco.
   async function browse(search: string) {
+    const access = token || await login();
+    if (!access) return;
     setPicker({ search });
     try {
-      setPicker({ search, docs: await listDocuments(token, search) });
+      setPicker({ search, docs: await listDocuments(access, search) });
     } catch (e) {
       setPicker({ search, error: (e as Error).message });
     }
@@ -183,10 +187,10 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
       <input value={target} placeholder="https://docs.google.com/document/d/… (vuoto: nuovo documento)" onChange={e => { setTarget(e.target.value); setChosen(""); }} />
     </label>
     <div className="drip-links">
-      <button className="secondary" disabled={!token} onClick={() => picker ? setPicker(undefined) : browse("")}><FolderSearch />{picker ? "Chiudi l’elenco" : "Scegli da Google Docs"}</button>
+      <button className="secondary" disabled={busy || !configured} onClick={() => picker ? setPicker(undefined) : browse("")}><FolderSearch />{picker ? "Chiudi l’elenco" : "Scegli da Google Docs"}</button>
       {doc.drip?.docId && documentId(target) !== doc.drip.docId && <button className="secondary" onClick={() => { setTarget(`https://docs.google.com/document/d/${doc.drip!.docId}/edit`); setChosen("documento dell’ultima scrittura"); }}>Usa il documento dell’ultima scrittura</button>}
       {chosen && <small>Scelto: <strong>{chosen}</strong></small>}
-      {!token && <small>Collega Google per scegliere dall’elenco.</small>}
+      {!token && configured && <small>Al primo clic si apre l’accesso a Google.</small>}
     </div>
     {picker && <div className="picker">
       <input autoFocus value={picker.search} placeholder="Cerca per titolo…" onChange={e => browse(e.target.value)} />
