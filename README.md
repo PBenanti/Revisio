@@ -90,6 +90,8 @@ All’accesso Revisio chiede a Google gli stessi tre ambiti dello script, più a
 
 L’elenco dei documenti usa l’API di Google Drive con il permesso `drive.metadata.readonly`, che mostra a Revisio nomi e date dei file, non il contenuto. Lo script di pubblicazione attiva l’API; su un progetto già configurato basta, da Cloud Shell, `gcloud services enable drive.googleapis.com --project ID_PROGETTO`. Se l’elenco non è disponibile, incollare l’indirizzo funziona comunque.
 
+Revisio conosce la versione del servizio che si aspetta: **Prova il collegamento**, in Impostazioni, e il pannello della scrittura avvisano quando in Apps Script gira una versione precedente.
+
 Quando `Code.gs` cambia, incolla la nuova versione nell’editor e pubblica: **Esegui il deployment → Gestisci deployment → Modifica → Versione: Nuova versione → Esegui il deployment**. L’URL resta lo stesso.
 
 ### Uso
@@ -100,7 +102,9 @@ Quando `Code.gs` cambia, incolla la nuova versione nell’editor e pubblica: **E
 4. In **Alterazioni della stesura** scegli se attivare la revisione di fine sessione e quale modello usare:
    - **Nessuno**: refusi e ripensamenti meccanici; una parte dei refusi resta nel testo fino alla revisione.
    - **Claude** o **Gemini**: la chiave API ed eventualmente il nome del modello si impostano una volta in Impostazioni (predefiniti: `claude-sonnet-5-6` e `gemini-helium`). All’avvio il modello legge il testo e indica i punti in cui una prima stesura plausibile sarebbe stata diversa; Revisio li colloca nel testo, scarta quelli che non reggono e ne mostra l’elenco, con la bozza barrata e la versione finale. Circa metà viene corretta subito, l’altra metà nella revisione.
-5. Premi **Avvia scrittura**. Se richiesto, il servizio crea anche un foglio con il registro di ogni scrittura (istante, evento, caratteri, posizione), utile come riferimento per i test. La prima scrittura arriva entro un minuto. **Ferma** interrompe la scrittura.
+5. Premi **Avvia scrittura**. La prima scrittura arriva entro un minuto. **Ferma** interrompe la scrittura.
+   - **Prossimo gesto adesso** fa scattare subito il gesto successivo, saltando la sosta o la pausa in corso: serve in aula, per non lasciare gli studenti davanti a uno schermo fermo. Risponde in pochi secondi.
+   - A ogni avvio il servizio crea un foglio Google, il **registro di scrittura**, con una riga per gesto: istante, tipo (scrittura, refuso, cancellazione, bozza, correzione, ripensamento, revisione, sosta), posizione, caratteri cancellati e testo inserito. Applicando le righe in ordine si ricostruisce il documento in ogni istante: è il riferimento per i test di rilevamento e la fonte da cui Revisio legge gli eventi.
 6. Una scrittura fermata o interrotta si può continuare: aggiorna l’inizio del piano e premi **Riprendi dal punto raggiunto**. Il servizio prosegue nello stesso documento, con un nuovo piano per il solo testo che resta, e alla prima fine di sessione rivede anche i passi rimasti in bozza. La ripresa richiede che il testo in Revisio non sia cambiato dopo l’avvio.
 
 ### Limiti
@@ -110,6 +114,7 @@ Quando `Code.gs` cambia, incolla la nuova versione nell’editor e pubblica: **E
 - I ripensamenti riscrivono le stesse parole cancellate. I refusi sono inversioni, doppie e lettere saltate. Solo le alterazioni proposte da Claude o Gemini cambiano davvero le parole tra bozza e testo finale.
 - Con Claude o Gemini il testo viene inviato dal browser ad Anthropic o a Google, a consumo sulla tua chiave. La chiave resta nel `localStorage` di quel browser: non viene sincronizzata né inviata al servizio di scrittura.
 - La revisione di fine sessione usa le posizioni nel documento: se il documento viene modificato a mano durante la scrittura, le correzioni finiscono nel punto sbagliato.
+- Se il servizio non dà segnali da più di cinque minuti mentre una scrittura risulta attiva, Revisio lo segnala: di solito basta fermare e riprendere.
 - Il servizio esegue una scrittura per volta: un nuovo avvio interrompe quella in corso. Apps Script limita il tempo giornaliero di esecuzione dei trigger; le pause tra le sessioni non lo consumano.
 - Il testo inviato è quello presente all’avvio. Le modifiche successive nell’editor non raggiungono il documento.
 

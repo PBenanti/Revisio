@@ -5,7 +5,7 @@ import vm from "node:vm";
 import { splitText, plainText } from "../lib/document.ts";
 import { defaults, localDateTime, schedule } from "../lib/planning.ts";
 import { defaults as models, locate, propose } from "../lib/alter.ts";
-import { call, deploymentId, documentId, listDocuments, shift, stints } from "../lib/drip.ts";
+import { apply, call, deploymentId, documentId, listDocuments, shift, stints, type Event } from "../lib/drip.ts";
 
 // Esegue apps-script/Code.gs con servizi Google simulati e un orologio virtuale.
 function service(start: number, initial = "\n") {
@@ -24,6 +24,15 @@ function service(start: number, initial = "\n") {
     getProperties: () => ({ ...props }),
     deleteProperty: (k: string) => { delete props[k]; },
   };
+  const rows: unknown[][] = [];
+  const sheet = {
+    appendRow: (row: unknown[]) => { rows.push(row); },
+    getLastRow: () => rows.length,
+    getRange: (row: number, _column: number, count: number) => ({
+      setValues: (values: unknown[][]) => { values.forEach((value, i) => { rows[row - 1 + i] = value; }); },
+      getValues: () => rows.slice(row - 1, row - 1 + count),
+    }),
+  };
   const context = vm.createContext({
     Date: FakeDate, Math, JSON, RegExp, String, Number, Object, Array, isFinite,
     PropertiesService: { getScriptProperties: () => store },
@@ -33,8 +42,8 @@ function service(start: number, initial = "\n") {
     ScriptApp: { getProjectTriggers: () => [], deleteTrigger() {}, newTrigger: () => ({ timeBased: () => ({ everyMinutes: () => ({ create() {} }) }) }) },
     DocumentApp: { create: () => ({ getId: () => "doc" }) },
     SpreadsheetApp: {
-      create: () => ({ getSheets: () => [{ appendRow() {} }], getId: () => "sheet" }),
-      openById: () => ({ getSheets: () => [{ getLastRow: () => 1, getRange: () => ({ setValues() {} }) }] }),
+      create: () => ({ getSheets: () => [sheet], getId: () => "sheet" }),
+      openById: () => ({ getSheets: () => [sheet] }),
     },
     Docs: { Documents: {
       get: (id: string) => {
@@ -62,6 +71,9 @@ function service(start: number, initial = "\n") {
     start: (request: object) => context.avvia(request),
     stop: () => context.ferma(),
     resume: (request: object) => context.riprendi(request),
+    forward: () => context.avanti(),
+    log: (from: number) => context.eventi({ from }),
+    job: () => { let json = ""; for (let i = 0; i < Number(props["job#"]); ++i) json += props[`job${i}`]; return JSON.parse(json); },
     status: () => context.stato(),
     tick: () => context.tick(),
     body: () => body,
@@ -89,7 +101,7 @@ test("servizio: scrive tutto il testo nelle sessioni previste, entro il limite d
   const s = service(start);
   assert.equal(s.start({ title: "Prova", text, stints: plan, log: true, rhythm: { typos: 0.1, rethinks: 0.2 } }).state, "active");
   let next = start + 40_000;
-  for (let i = 0; i < 400 && JSON.parse(s.props.job).state === "active"; ++i) {
+  for (let i = 0; i < 400 && s.job().state === "active"; ++i) {
     s.advance(next);
     s.tick();
     next += 60_000 * Math.max(1, Math.ceil((s.now() - next) / 60_000));
@@ -152,7 +164,7 @@ test("servizio: scrive nel documento scelto, anche a blocchi di parole", () => {
   assert.throws(() => s.start({ text, stints: plan, docId: "corto" }), /non valido/);
   assert.equal(s.start({ text, stints: plan, docId: target, rhythm: { words: 8, typos: 0, rethinks: 0 } }).docId, target);
   let next = start + 40_000;
-  for (let i = 0; i < 400 && JSON.parse(s.props.job).state === "active"; ++i) {
+  for (let i = 0; i < 400 && s.job().state === "active"; ++i) {
     s.advance(next);
     s.tick();
     next += 60_000 * Math.max(1, Math.ceil((s.now() - next) / 60_000));
@@ -186,7 +198,7 @@ test("servizio: bozze, correzioni in linea e revisione di fine sessione portano 
   s.start({ text, stints: plan, docId: target, edits, rhythm: { typos: 0.15, rethinks: 0.2 } });
   let next = start + 40_000;
   let drafted = false;
-  for (let i = 0; i < 400 && JSON.parse(s.props.job).state === "active"; ++i) {
+  for (let i = 0; i < 400 && s.job().state === "active"; ++i) {
     s.advance(next);
     s.tick();
     drafted ||= s.body().includes("tiene traccia di una serie");
@@ -247,7 +259,7 @@ test("servizio: una scrittura fermata riprende dal punto raggiunto, nello stesso
   assert.equal(resumed.state, "active");
   assert.equal(resumed.position, stopped.position);
   next = s.now() + 40_000;
-  for (let i = 0; i < 400 && JSON.parse(s.props.job).state === "active"; ++i) {
+  for (let i = 0; i < 400 && s.job().state === "active"; ++i) {
     s.advance(next);
     s.tick();
     next += 60_000 * Math.max(1, Math.ceil((s.now() - next) / 60_000));
@@ -269,4 +281,61 @@ test("elenco dei documenti: cerca solo i documenti Google, i più recenti per pr
   assert.match(query.get("q")!, /mimeType = 'application\/vnd\.google-apps\.document' and trashed = false and name contains 'l\\'etica'/);
   assert.equal(query.get("orderBy"), "modifiedTime desc");
   await assert.rejects(listDocuments("token", ""), /API di Google Drive/);
+});
+
+test("servizio: gli eventi registrati ricostruiscono il documento, anche a pezzi e con molte alterazioni", () => {
+  // molte alterazioni: lo stato supererebbe il limite di una singola proprietà se non fosse diviso
+  const words = [...text.matchAll(/[a-zàèéìòù]{6,}/g)].filter((_, i) => i % 2 === 0).slice(0, 150);
+  const edits = words.map((m, i) => ({ at: m.index!, len: m[0].length, draft: `${m[0]}xx`, sweep: i % 2 === 0 }))
+    .filter(e => plan.some(p => p.from <= e.at && e.at + e.len <= p.to));
+  assert.ok(edits.length > 60);
+  const s = service(start);
+  s.start({ text, stints: plan, edits, rhythm: { typos: 0.15, rethinks: 0.25 } });
+  let next = start + 40_000;
+  let seen = "";
+  let cursor = 0;
+  let middle = false;
+  for (let i = 0; i < 400 && s.job().state === "active"; ++i) {
+    s.advance(next);
+    s.tick();
+    // lettura incrementale, come farà il Monitor: prima dal foglio, poi dagli eventi non ancora scritti
+    for (let page = s.log(cursor); page.events.length; page = s.log(cursor)) {
+      for (const event of page.events as Event[]) seen = apply(seen, event);
+      cursor = page.next;
+    }
+    assert.equal(seen + "\n", s.body(), "il testo ricostruito coincide col documento a ogni passaggio");
+    middle ||= seen.includes("xx");
+    next += 60_000 * Math.max(1, Math.ceil((s.now() - next) / 60_000));
+  }
+  assert.equal(s.status().state, "done");
+  assert.ok(middle, "le bozze compaiono nella ricostruzione");
+  assert.equal(seen, text);
+  assert.equal(cursor, s.status().events);
+  assert.ok(Number(s.props["plan#"]) > 1, "il piano è diviso in più proprietà");
+  assert.ok(Object.keys(s.props).every(key => s.props[key].length <= 2500), "nessuna proprietà supera il limite");
+  // rilettura dall'inizio, per la riproduzione in Aula
+  let replay = "";
+  for (let from = 0, page = s.log(0); page.events.length; from = page.next, page = s.log(from)) {
+    for (const event of page.events as Event[]) replay = apply(replay, event);
+  }
+  assert.equal(replay, text);
+  assert.deepEqual(s.log(0).stints.length, plan.length);
+});
+
+test("servizio: «Prossimo gesto adesso» scrive subito, anche durante una pausa tra le sessioni", () => {
+  const s = service(start - 10 * 60_000); // dieci minuti prima dell'inizio del piano
+  s.start({ text, stints: plan, rhythm: { typos: 0, rethinks: 0 } });
+  s.advance(s.now() + 60_000);
+  s.tick();
+  assert.equal(s.body(), "\n", "prima dell'inizio non si scrive");
+  const before = s.now();
+  const first = s.forward();
+  assert.ok(first.position > 0 && s.body().length > 1);
+  assert.ok(s.now() - before < 5_000, "il gesto forzato non aspetta");
+  const once = s.body();
+  s.forward();
+  assert.ok(s.body().length > once.length);
+  assert.equal(s.status().version, 3);
+  s.stop();
+  assert.throws(() => s.forward(), /Nessuna scrittura/);
 });

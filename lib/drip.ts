@@ -12,7 +12,20 @@ export type Status = {
   position: number; length: number; started: number; stint: number; stints: number;
   waitingUntil: number; counts: { writes: number; typos: number; rethinks: number; fixes?: number; revisions?: number };
   error: string; docId: string; sheetId: string; resumable?: boolean;
+  version?: number; events?: number; beat?: number; stalled?: boolean;
 };
+
+// Versione di apps-script/Code.gs che questa app si aspetta.
+export const serviceVersion = 3;
+
+// Un evento della scrittura: [millisecondi, tipo, posizione, caratteri cancellati, testo inserito].
+export type Event = [number, string, number, number, string];
+export type Log = { events: Event[]; next: number; total: number; started?: number; stints: { start: number; end: number }[] };
+
+// Applica un evento al testo scritto fin lì: così si ricostruisce il documento in ogni istante.
+export function apply(text: string, event: Event) {
+  return text.slice(0, event[2]) + event[4] + text.slice(event[2] + event[3]);
+}
 
 export const rhythmDefaults: Rhythm = { speed: 35, jitter: 0.45, typos: 0.04, rethinks: 0.05, words: 1, sweep: true };
 export const plausible = 70; // parole al minuto oltre le quali una stesura non è credibile
@@ -85,7 +98,15 @@ export function documentId(input: string) {
   return /^[\w-]{20,}$/.test(id) ? id : "";
 }
 
-export async function call(token: string, deployment: string, name: "avvia" | "riprendi" | "ferma" | "stato", request?: Record<string, unknown>): Promise<Status> {
+export function call(token: string, deployment: string, name: "avvia" | "riprendi" | "ferma" | "avanti" | "stato", request?: Record<string, unknown>) {
+  return run<Status>(token, deployment, name, request);
+}
+
+export function events(token: string, deployment: string, from: number) {
+  return run<Log>(token, deployment, "eventi", { from });
+}
+
+async function run<T>(token: string, deployment: string, name: string, request?: Record<string, unknown>): Promise<T> {
   let response: Response;
   try {
     response = await fetch(`https://script.googleapis.com/v1/scripts/${encodeURIComponent(deploymentId(deployment))}:run`, {

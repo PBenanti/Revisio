@@ -3,7 +3,7 @@
 import { useEffect, useState } from "react";
 import { CircleCheck, KeyRound, LogOut, Palette, PlugZap, RefreshCw, UserRound } from "lucide-react";
 import { defaults as modelDefaults } from "../lib/alter";
-import { call, deploymentId } from "../lib/drip";
+import { call, deploymentId, serviceVersion } from "../lib/drip";
 import { firebase, type User } from "../lib/firebase";
 import { readDeployment, readModels, writeDeployment, writeModels, type Models, type Theme } from "../lib/settings";
 import { GoogleMark } from "./dialogs";
@@ -40,7 +40,8 @@ export default function Settings({ user, token, expires, build, login, logout, t
       const access = token || await login();
       if (!access) { setProbe({ state: "idle" }); return; }
       const status = await call(access, deployment, "stato");
-      setProbe({ state: "ok", message: status.state === "active" ? "Raggiungibile · una scrittura è in corso" : "Raggiungibile" });
+      if ((status.version ?? 0) < serviceVersion) setProbe({ state: "error", message: "Raggiungibile, ma di una versione precedente: aggiorna Code.gs in Apps Script e pubblica una nuova versione del deployment." });
+      else setProbe({ state: "ok", message: status.state === "active" ? "Raggiungibile e aggiornato · una scrittura è in corso" : "Raggiungibile e aggiornato" });
     } catch (e) {
       setProbe({ state: "error", message: (e as Error).message });
     }
