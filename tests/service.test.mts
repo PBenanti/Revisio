@@ -3,9 +3,9 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import vm from "node:vm";
 import { splitText, plainText } from "../lib/document.ts";
-import { defaults, schedule } from "../lib/planning.ts";
+import { defaults, localDateTime, schedule } from "../lib/planning.ts";
 import { defaults as models, locate, propose } from "../lib/alter.ts";
-import { call, deploymentId, documentId, stints } from "../lib/drip.ts";
+import { call, deploymentId, documentId, listDocuments, shift, stints } from "../lib/drip.ts";
 
 // Esegue apps-script/Code.gs con servizi Google simulati e un orologio virtuale.
 function service(start: number, initial = "\n") {
@@ -61,6 +61,7 @@ function service(start: number, initial = "\n") {
     props, writes,
     start: (request: object) => context.avvia(request),
     stop: () => context.ferma(),
+    resume: (request: object) => context.riprendi(request),
     status: () => context.stato(),
     tick: () => context.tick(),
     body: () => body,
@@ -218,4 +219,54 @@ test("alterazioni: richieste a Claude e a Gemini e lettura della risposta", asyn
   assert.equal(gemini.length, 1);
   assert.match(calls[1].url, /models\/modello-scelto:generateContent$/);
   await assert.rejects(propose({ provider: "gemini", key: "errata", model: "" }, "Testo", 3), /API key not valid/);
+});
+
+test("servizio: una scrittura fermata riprende dal punto raggiunto, nello stesso documento", () => {
+  const s = service(start);
+  assert.throws(() => s.resume({ stints: plan }), /Nessuna scrittura/);
+  s.start({ text, stints: plan, rhythm: { typos: 0.2 } });
+  assert.throws(() => s.resume({ stints: plan }), /già in corso/);
+  let next = start + 40_000;
+  for (let i = 0; i < 6; ++i) {
+    s.advance(next);
+    s.tick();
+    next += 60_000 * Math.max(1, Math.ceil((s.now() - next) / 60_000));
+  }
+  const stopped = s.stop();
+  assert.equal(stopped.state, "stopped");
+  assert.equal(stopped.resumable, true);
+  assert.ok(stopped.position > 0 && stopped.position < text.length);
+
+  // nuovo piano, un'ora dopo, per il solo testo che resta
+  s.advance(s.now() + 3_600_000);
+  const rest = splitText(text.slice(stopped.position));
+  const later = { ...settings, start: localDateTime(new Date(s.now() + 60_000)) };
+  const again = shift(stints(schedule(later, rest).sessions, rest), stopped.position);
+  assert.throws(() => s.resume({ stints: plan }), /Piano non valido/);
+  const resumed = s.resume({ stints: again });
+  assert.equal(resumed.state, "active");
+  assert.equal(resumed.position, stopped.position);
+  next = s.now() + 40_000;
+  for (let i = 0; i < 400 && JSON.parse(s.props.job).state === "active"; ++i) {
+    s.advance(next);
+    s.tick();
+    next += 60_000 * Math.max(1, Math.ceil((s.now() - next) / 60_000));
+  }
+  assert.equal(s.status().state, "done");
+  assert.equal(s.status().resumable, false);
+  assert.equal(s.body(), text + "\n");
+  assert.throws(() => s.resume({ stints: again }), /già completata/);
+});
+
+test("elenco dei documenti: cerca solo i documenti Google, i più recenti per primi", async t => {
+  const calls: string[] = [];
+  t.mock.method(globalThis, "fetch", async (url: string) => {
+    calls.push(url);
+    return calls.length === 1 ? Response.json({ files: [{ id: "a", name: "Saggio", modifiedTime: "2026-12-01T10:00:00Z" }] }) : new Response(null, { status: 403 });
+  });
+  assert.equal((await listDocuments("token", "l'etica")).length, 1);
+  const query = new URL(calls[0]).searchParams;
+  assert.match(query.get("q")!, /mimeType = 'application\/vnd\.google-apps\.document' and trashed = false and name contains 'l\\'etica'/);
+  assert.equal(query.get("orderBy"), "modifiedTime desc");
+  await assert.rejects(listDocuments("token", ""), /API di Google Drive/);
 });

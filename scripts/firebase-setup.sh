@@ -9,8 +9,8 @@ PROJECT="${1:?Uso: bash scripts/firebase-setup.sh ID_PROGETTO EMAIL}"
 EMAIL="${2:?Uso: bash scripts/firebase-setup.sh ID_PROGETTO EMAIL}"
 FIREBASE="npx -y firebase-tools"
 
-echo "1/5 · API di Firestore, Google Docs e Apps Script"
-gcloud services enable firestore.googleapis.com docs.googleapis.com script.googleapis.com --project "$PROJECT"
+echo "1/5 · API di Firestore, Google Docs, Google Drive e Apps Script"
+gcloud services enable firestore.googleapis.com docs.googleapis.com script.googleapis.com drive.googleapis.com --project "$PROJECT"
 
 echo "2/5 · Database Firestore in Europa"
 gcloud firestore databases describe --database="(default)" --project "$PROJECT" >/dev/null 2>&1 ||

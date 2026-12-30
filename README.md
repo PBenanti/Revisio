@@ -28,6 +28,8 @@ Non c’è alcun ID client da copiare: Firebase crea da sé il client OAuth, aut
 
 Per usare l’accesso Google anche in locale, aggiungi `127.0.0.1` in **Authentication → Impostazioni → Domini autorizzati** e crea `.env.local` seguendo `.env.example`, con la configurazione dell’app web (Impostazioni progetto → Le tue app) in JSON su una riga. La configurazione non è un segreto.
 
+Sotto il titolo del documento l’app mostra **Versione**, con data e ora della build in uso. Se dopo una pubblicazione la data non cambia, ricarica la pagina o chiudi e riapri l’app installata.
+
 ## Installare l’app
 
 Apri l’indirizzo pubblicato in Chrome o Edge e scegli **Installa Revisio** nella barra degli indirizzi; su iPhone, da Safari, **Condividi → Aggiungi alla schermata Home**. L’app si apre in una finestra propria, con la sua icona, e dopo la prima apertura l’interfaccia resta disponibile anche senza rete.
@@ -80,17 +82,20 @@ Revisio chiama il servizio con l’API di Apps Script (`scripts.run`) e il tuo a
 
 Per la scrittura Revisio chiede a Google gli stessi tre ambiti dello script, più ampi di `drive.file`: è una condizione di `scripts.run`. Il token resta in memoria e scade dopo circa un’ora; la scrittura avviata prosegue comunque, e ricollegando Google si torna a vederne lo stato. Per spegnere il servizio archivia il deployment.
 
+L’elenco dei documenti usa l’API di Google Drive con il permesso `drive.metadata.readonly`, che mostra a Revisio nomi e date dei file, non il contenuto. Lo script di pubblicazione attiva l’API; su un progetto già configurato basta, da Cloud Shell, `gcloud services enable drive.googleapis.com --project ID_PROGETTO`. Se l’elenco non è disponibile, incollare l’indirizzo funziona comunque.
+
 Quando `Code.gs` cambia, incolla la nuova versione nell’editor e pubblica: **Esegui il deployment → Gestisci deployment → Modifica → Versione: Nuova versione → Esegui il deployment**. L’URL resta lo stesso.
 
 ### Uso
 
 1. Importa il testo, imposta il piano e salvalo. L’inizio non può essere trascorso da più di cinque minuti: usa il pulsante **Ora**.
-2. In **Documento di destinazione** incolla l’indirizzo o l’ID del documento Google in cui scrivere; lascia vuoto per crearne uno nuovo. In un documento che contiene già del testo la scrittura comincia in fondo, da un nuovo capoverso.
+2. In **Documento di destinazione** scegli dove scrivere: **Scegli da Google Docs** apre l’elenco dei tuoi documenti, dal più recente, con la ricerca per titolo; in alternativa incolla l’indirizzo o l’ID, oppure lascia vuoto per creare un documento nuovo. **Usa il documento dell’ultima scrittura** ripropone quello su cui il servizio ha già scritto. In un documento che contiene già del testo la scrittura comincia in fondo, da un nuovo capoverso.
 3. Regola il ritmo: velocità di battitura, irregolarità, percentuale di refusi poi corretti e di ripensamenti (le ultime parole di una frase cancellate e riscritte), parole per inserimento (1 per parole singole, di più per blocchi di lunghezza variabile). Revisio indica le parole al minuto che ogni sessione richiede e segnala i piani non credibili.
 4. In **Alterazioni della stesura** scegli se attivare la revisione di fine sessione e quale modello usare:
    - **Nessuno**: refusi e ripensamenti meccanici; una parte dei refusi resta nel testo fino alla revisione.
    - **Claude** o **Gemini**: incolla la chiave API ed eventualmente il nome del modello (predefiniti: `claude-sonnet-5-6` e `gemini-helium`). All’avvio il modello legge il testo e indica i punti in cui una prima stesura plausibile sarebbe stata diversa; Revisio li colloca nel testo, scarta quelli che non reggono e ne mostra l’elenco, con la bozza barrata e la versione finale. Circa metà viene corretta subito, l’altra metà nella revisione.
 5. Premi **Avvia scrittura**. Se richiesto, il servizio crea anche un foglio con il registro di ogni scrittura (istante, evento, caratteri, posizione), utile come riferimento per i test. La prima scrittura arriva entro un minuto. **Ferma** interrompe la scrittura.
+6. Una scrittura fermata o interrotta si può continuare: aggiorna l’inizio del piano e premi **Riprendi dal punto raggiunto**. Il servizio prosegue nello stesso documento, con un nuovo piano per il solo testo che resta, e alla prima fine di sessione rivede anche i passi rimasti in bozza. La ripresa richiede che il testo in Revisio non sia cambiato dopo l’avvio.
 
 ### Limiti
 

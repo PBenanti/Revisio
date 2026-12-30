@@ -1,15 +1,15 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import { Droplets, ExternalLink, FileText, Play, Square, Table } from "lucide-react";
+import { Droplets, ExternalLink, FileText, FolderSearch, Play, RotateCw, Square, Table } from "lucide-react";
 import { defaults as modelDefaults, locate, propose, quota, type Edit, type Provider } from "../lib/alter";
-import { plainText, type Draft } from "../lib/document";
+import { plainText, splitText, type Draft } from "../lib/document";
 import {
-  call, deploymentId, documentId, grace, pace, plausible, rhythmDefaults, serviceScope, stints,
-  type Rhythm, type Status,
+  call, deploymentId, documentId, driveScope, grace, listDocuments, shift, pace, plausible, rhythmDefaults, serviceScope, stints,
+  type Doc, type Rhythm, type Status,
 } from "../lib/drip";
 import { exportScope, firebase, signIn } from "../lib/firebase";
-import type { Session } from "../lib/planning";
+import { schedule, type Session } from "../lib/planning";
 import { GoogleMark } from "./dialogs";
 
 const storageKey = "revisio-service";
@@ -17,6 +17,7 @@ const modelKey = "revisio-model";
 type Models = { provider: Provider; keys: { claude: string; gemini: string }; models: { claude: string; gemini: string } };
 const noModel: Models = { provider: "none", keys: { claude: "", gemini: "" }, models: { claude: "", gemini: "" } };
 const clock = new Intl.DateTimeFormat("it-IT", { weekday: "short", hour: "2-digit", minute: "2-digit" });
+const day = new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", year: "numeric" });
 const states = { none: "", active: "Scrittura in corso", done: "Scrittura completata", stopped: "Scrittura fermata", failed: "Scrittura interrotta" };
 
 type DripProps = {
@@ -38,6 +39,8 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
   const [ai, setAi] = useState<Models>(noModel);
   const [edits, setEdits] = useState<Edit[]>();
   const [phase, setPhase] = useState("");
+  const [picker, setPicker] = useState<{ search: string; docs?: Doc[]; error?: string }>();
+  const [chosen, setChosen] = useState("");
   const invalidTarget = Boolean(target.trim()) && !documentId(target);
   const missingKey = ai.provider !== "none" && !ai.keys[ai.provider].trim();
   const ready = Boolean(token && deploymentId(deployment)) && !invalidTarget && !missingKey;
@@ -94,7 +97,7 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
     setBusy(true);
     setError("");
     try {
-      const auth = await signIn(`${exportScope} ${serviceScope}`);
+      const auth = await signIn(`${exportScope} ${serviceScope} ${driveScope}`);
       connect(auth.access_token, auth.expires_in);
     } catch (e) {
       setError((e as Error).message);
@@ -103,7 +106,16 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
     }
   }
 
-  async function send(action: "avvia" | "ferma") {
+  async function browse(search: string) {
+    setPicker({ search });
+    try {
+      setPicker({ search, docs: await listDocuments(token, search) });
+    } catch (e) {
+      setPicker({ search, error: (e as Error).message });
+    }
+  }
+
+  async function send(action: "avvia" | "riprendi" | "ferma") {
     setBusy(true);
     setError("");
     try {
@@ -120,6 +132,16 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
         setEdits(ai.provider === "none" ? undefined : prepared);
         setPhase("Invio al servizio…");
         request = { title: doc.title, text, stints: plan, rhythm, log, edits: prepared, docId: documentId(target) || undefined };
+      }
+      if (action === "riprendi" && status) {
+        // Nuovo piano, con le impostazioni attuali, per la sola parte di testo non ancora scritta.
+        const text = plainText(doc);
+        if (text.length !== status.length) throw new Error("Il testo è cambiato dopo l’avvio: non si può riprendere. Avvia una nuova scrittura.");
+        const rest = splitText(text.slice(status.position));
+        const again = doc.plan && rest.some(p => p.text.trim()) ? schedule(doc.plan.settings, rest) : undefined;
+        if (again?.error) throw new Error(again.error);
+        request = { stints: again ? shift(stints(again.sessions, rest), status.position) :
+          [{ start: Date.now(), end: Date.now() + 60_000, from: status.position, to: status.length }] };
       }
       const next = await call(token, deployment, action, request);
       setStatus(next);
@@ -158,8 +180,25 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
     </div>}
 
     <label>Documento di destinazione
-      <input value={target} placeholder="https://docs.google.com/document/d/… (vuoto: nuovo documento)" onChange={e => setTarget(e.target.value)} />
+      <input value={target} placeholder="https://docs.google.com/document/d/… (vuoto: nuovo documento)" onChange={e => { setTarget(e.target.value); setChosen(""); }} />
     </label>
+    <div className="drip-links">
+      <button className="secondary" disabled={!token} onClick={() => picker ? setPicker(undefined) : browse("")}><FolderSearch />{picker ? "Chiudi l’elenco" : "Scegli da Google Docs"}</button>
+      {doc.drip?.docId && documentId(target) !== doc.drip.docId && <button className="secondary" onClick={() => { setTarget(`https://docs.google.com/document/d/${doc.drip!.docId}/edit`); setChosen("documento dell’ultima scrittura"); }}>Usa il documento dell’ultima scrittura</button>}
+      {chosen && <small>Scelto: <strong>{chosen}</strong></small>}
+      {!token && <small>Collega Google per scegliere dall’elenco.</small>}
+    </div>
+    {picker && <div className="picker">
+      <input autoFocus value={picker.search} placeholder="Cerca per titolo…" onChange={e => browse(e.target.value)} />
+      {picker.error ? <small className="danger">{picker.error}</small> : !picker.docs ? <small>Ricerca in corso…</small> :
+        !picker.docs.length ? <small>Nessun documento trovato.</small> : <ul>
+          {picker.docs.map(item => <li key={item.id}><button onClick={() => {
+            setTarget(`https://docs.google.com/document/d/${item.id}/edit`);
+            setChosen(item.name);
+            setPicker(undefined);
+          }}><FileText size={16} /><span>{item.name}</span><small>{day.format(new Date(item.modifiedTime))}</small></button></li>)}
+        </ul>}
+    </div>}
     {invalidTarget && <small className="danger">Incolla l’indirizzo o l’ID di un documento Google.</small>}
     <div className="drip-grid">
       <label>Velocità (parole/min)<input min={5} max={65} {...number("speed")} /></label>
@@ -224,8 +263,10 @@ export default function Drip({ doc, sessions, token, connect, save }: DripProps)
         <button className="primary" disabled={busy || !ready || late} onClick={() => send("avvia")}>
           <Play />{busy ? phase || "Attendere…" : active ? "Interrompi e riavvia" : "Avvia scrittura"}
         </button>}
+      {own && status?.resumable && token && <button className="primary" disabled={busy || !ready || late} onClick={() => send("riprendi")}><RotateCw />Riprendi dal punto raggiunto</button>}
       {active && token && <button className="secondary" disabled={busy} onClick={() => send("ferma")}><Square />Ferma</button>}
     </div>
+    {own && status?.resumable && <small>«Riprendi» continua nello stesso documento dal punto raggiunto, con un nuovo piano per il testo che resta; «Avvia scrittura» ricomincia da capo.</small>}
     <small>Il testo, com’è ora, viene accodato sul servizio e aggiunto in fondo al documento indicato; senza destinazione ne viene creato uno nuovo su Drive. Le modifiche successive nell’editor non raggiungono la scrittura in corso.</small>
   </section>;
 }

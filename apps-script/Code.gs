@@ -5,7 +5,7 @@
  * frammenti (parole singole o blocchi di parole) nel documento Google scelto, o in uno
  * nuovo, con un trigger a tempo sui server di Google: il computer può restare spento.
  * Serve a mostrare quanto sia fragile la cronologia delle versioni come prova di
- * autorialità. Revisio chiama avvia, ferma e stato con l'API di Apps Script (scripts.run)
+ * autorialità. Revisio chiama avvia, riprendi, ferma e stato con l'API di Apps Script (scripts.run)
  * e l'accesso Google dell'utente: il servizio non ha indirizzi pubblici né chiavi.
  */
 
@@ -34,19 +34,7 @@ function avvia(req) {
   // Docs elimina questi caratteri: rifiutarli mantiene esatte le posizioni nel documento.
   if (UNSUPPORTED.test(text)) throw new Error('Il testo contiene caratteri non supportati da Google Docs.');
   const now = Date.now();
-  const stints = (Array.isArray(req.stints) ? req.stints : []).map(function (s) {
-    return { start: Number(s.start), end: Number(s.end), from: Number(s.from), to: Number(s.to) };
-  });
-  if (!stints.length || stints.length > 500) throw new Error('Piano non valido.');
-  let at = 0, time = 0;
-  stints.forEach(function (s) {
-    const ok = [s.start, s.end, s.from, s.to].every(isFinite) && s.from === at && s.to > s.from && s.start >= time && s.end > s.start;
-    if (!ok) throw new Error('Piano non valido.');
-    at = s.to; time = s.end;
-  });
-  if (at !== text.length) throw new Error('Il piano non copre tutto il testo.');
-  if (stints[0].start < now - 5 * 60000) throw new Error('Il piano inizia nel passato: aggiorna l’inizio in Revisio.');
-  if (time > now + 8 * 86400000) throw new Error('Il piano supera la durata massima.');
+  const stints = plan_(req.stints, 0, text.length, now);
   const edits = edits_(req.edits, text, stints);
 
   const P = PropertiesService.getScriptProperties();
@@ -85,6 +73,54 @@ function avvia(req) {
   return stato();
 }
 
+/**
+ * Riprende una scrittura fermata o interrotta: stesso documento, stesso testo, dal punto
+ * raggiunto. Revisio invia un nuovo piano per la parte che resta.
+ */
+function riprendi(req) {
+  req = req || {};
+  const P = PropertiesService.getScriptProperties();
+  const lock = LockService.getScriptLock();
+  lock.waitLock(60000);
+  try {
+    const job = readJob_(P);
+    if (!job) throw new Error('Nessuna scrittura da riprendere.');
+    if (job.state === 'active' && !P.getProperty('stop')) throw new Error('La scrittura è già in corso.');
+    const now = Date.now();
+    if (job.position < job.length) job.stints = plan_(req.stints, job.position, job.length, now);
+    else if (job.pending && job.pending.length) job.stints = [{ start: now, end: now + 60000, from: job.length, to: job.length }];
+    else throw new Error('La scrittura è già completata.');
+    // i passi in attesa di revisione tornano a posizioni assolute nel documento
+    job.pending.forEach(function (item) { item.p += job.delta; });
+    job.delta = 0; job.stint = 0; job.idle = false; job.state = 'active'; job.failures = 0; job.error = '';
+    removeTriggers_();
+    P.setProperty('job', JSON.stringify(job));
+    P.deleteProperty('stop');
+    ScriptApp.newTrigger('tick').timeBased().everyMinutes(1).create();
+  } finally {
+    lock.releaseLock();
+  }
+  return stato();
+}
+
+/** Controlla il piano: sessioni in ordine, contigue, da `from` alla fine del testo. */
+function plan_(list, from, length, now) {
+  const stints = (Array.isArray(list) ? list : []).map(function (s) {
+    return { start: Number(s.start), end: Number(s.end), from: Number(s.from), to: Number(s.to) };
+  });
+  if (!stints.length || stints.length > 500) throw new Error('Piano non valido.');
+  let at = from, time = 0;
+  stints.forEach(function (s) {
+    const ok = [s.start, s.end, s.from, s.to].every(isFinite) && s.from === at && s.to > s.from && s.start >= time && s.end > s.start;
+    if (!ok) throw new Error('Piano non valido.');
+    at = s.to; time = s.end;
+  });
+  if (at !== length) throw new Error('Il piano non copre tutto il testo.');
+  if (stints[0].start < now - 5 * 60000) throw new Error('Il piano inizia nel passato: aggiorna l’inizio in Revisio.');
+  if (time > now + 8 * 86400000) throw new Error('Il piano supera la durata massima.');
+  return stints;
+}
+
 function ferma() {
   PropertiesService.getScriptProperties().setProperty('stop', '1');
   removeTriggers_();
@@ -102,6 +138,7 @@ function stato() {
     state: state, position: job.position, length: job.length, started: job.started,
     stint: Math.min(job.stint + 1, job.stints.length), stints: job.stints.length,
     waitingUntil: state === 'active' && Date.now() < s.start ? s.start : 0,
+    resumable: (state === 'stopped' || state === 'failed') && (job.position < job.length || !!(job.pending && job.pending.length)),
     counts: job.counts, error: job.error, docId: job.docId, sheetId: job.sheetId
   };
 }

@@ -21,6 +21,8 @@ const labels = {
 };
 type Panel = keyof typeof labels;
 
+const build = process.env.NEXT_PUBLIC_BUILD ? new Intl.DateTimeFormat("it-IT", { day: "numeric", month: "short", hour: "2-digit", minute: "2-digit" }).format(new Date(process.env.NEXT_PUBLIC_BUILD)) : "";
+
 export default function Page() {
   const [drafts, setDrafts] = useState<Draft[]>([]);
   const [dark, setDark] = useState(false);
@@ -194,6 +196,7 @@ export default function Page() {
             <span className={saved === "error" ? "danger" : ""}>{saved !== "error" && <CheckCheck className="success" size={17} />}{status}</span>
             {cloud !== "off" && <span className={cloud === "error" ? "danger" : ""}>{cloud === "on" ? "Sincronizzato" : "Sincronizzazione non riuscita"}</span>}
             <span>{words} {words === 1 ? "parola" : "parole"}</span>
+            {build && <span title="Versione dell’app in uso">Versione {build}</span>}
             <span>{Math.max(1, Math.ceil(words / 200))} min di lettura</span>
           </div>
         </div>
