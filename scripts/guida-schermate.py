@@ -30,10 +30,10 @@ events = doc["list"]
 state = {"active": False, "n": len(events) - 1}
 
 def status():
-    if not state["active"]: return {"state": "none", "version": 4}
+    if not state["active"]: return {"state": "none", "version": 5}
     return {"state": "active", "position": 310, "length": 1122, "started": started, "stint": 1, "stints": 2, "waitingUntil": 0, "resumable": False,
             "counts": {"writes": 9, "typos": 2, "rethinks": 1, "fixes": 1, "revisions": 0}, "error": "", "docId": "1AbCdEfGhIjKlMnOpQrStUvWxYz012345",
-            "sheetId": "s" * 24, "version": 4, "events": state["n"], "beat": started, "stalled": False}
+            "sheetId": "s" * 24, "version": 5, "events": state["n"], "beat": started, "stalled": False}
 
 def service(route):
     body = json.loads(route.request.post_data); name = body["function"]

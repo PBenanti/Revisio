@@ -121,6 +121,23 @@ export default function Page() {
     return () => clearTimeout(timer);
   }, [uid, doc]);
 
+  const quietly = useRef(() => {});
+  // Google non rinnova il permesso da solo e il browser apre finestre solo dopo un gesto: il rinnovo
+  // parte quindi al primo clic, quando mancano meno di cinque minuti alla scadenza o è già scaduto,
+  // e solo nelle sezioni che parlano con Google. Nei Testi nessuna finestra interrompe la scrittura.
+  const renewable = Boolean(user) && !refused && (section === "scrittura" || section === "aula") && (token ? expires > 0 && expires - now < 5 * 60_000 : true);
+  useEffect(() => {
+    if (!user || !expires) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, [user, expires]);
+  useEffect(() => {
+    if (!renewable) return;
+    const renew = () => quietly.current();
+    window.addEventListener("click", renew, true);
+    return () => window.removeEventListener("click", renew, true);
+  }, [renewable]);
+
   if (alone) return <Guide alone />;
   if (!doc) return <main className="loading">Apertura di Revisio…</main>;
 
@@ -162,22 +179,7 @@ export default function Page() {
   }
   const login = () => connect(false);
 
-  // Google non rinnova il permesso da solo e il browser apre finestre solo dopo un gesto: il rinnovo
-  // parte quindi al primo clic, quando mancano meno di cinque minuti alla scadenza o è già scaduto,
-  // e solo nelle sezioni che parlano con Google. Nei Testi nessuna finestra interrompe la scrittura.
-  const renewable = Boolean(user) && !refused && (section === "scrittura" || section === "aula") && (token ? expires > 0 && expires - now < 5 * 60_000 : true);
-  useEffect(() => {
-    if (!user || !expires) return;
-    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
-    return () => clearInterval(timer);
-  }, [user, expires]);
-  useEffect(() => {
-    if (!renewable) return;
-    const renew = () => { void connect(true); };
-    window.addEventListener("click", renew, true);
-    return () => window.removeEventListener("click", renew, true);
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [renewable]);
+  quietly.current = () => { void connect(true); };
 
   function logout() {
     clearTimeout(expiration.current);
