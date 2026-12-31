@@ -248,7 +248,7 @@ export default function Writing({ doc, token, login, go, save }: WritingProps) {
         {status.stalled && <p className="notice warn">Il servizio non dà segnali da più di cinque minuti: controlla in Apps Script che il trigger sia attivo, oppure ferma e riprendi.</p>}
         {status.error && <p className="notice warn">Ultimo errore del servizio: {status.error}</p>}
         {outdated && <p className="notice warn">Il servizio in Apps Script è di una versione precedente: aggiorna Code.gs e pubblica una nuova versione del deployment.</p>}
-        {!token && <p className="notice warn"><span>Il permesso di Revisio è scaduto: lo stato qui non si aggiorna, ma la scrittura prosegue.</span><button className="primary" onClick={login}><RefreshCw />Rinnova</button></p>}
+        {!token && <p className="notice warn"><span>Il permesso verso Google è scaduto: lo stato qui non si aggiorna, ma la scrittura prosegue. Si rinnova al prossimo clic.</span><button className="primary" onClick={login}><RefreshCw />Rinnova</button></p>}
         {error && <p role="alert">{error}</p>}
         <div className="wz-actions">
           {active && <button className="secondary" disabled={!!busy || !token} onClick={() => act("avanti")} title="Fa scattare subito il prossimo gesto, saltando soste e pause"><FastForward />Prossimo gesto adesso</button>}

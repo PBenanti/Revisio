@@ -32,11 +32,14 @@ export function firebase() {
 
 // Apre la finestra di Google e restituisce un token per le API, valido circa un'ora.
 // Firebase ricorda l'utente, non il token: dopo un ricaricamento va richiesto di nuovo.
-export async function signIn(scope = exportScope) {
+// Con `hint` (l'indirizzo già collegato) Google non chiede di scegliere l'account: se i permessi
+// sono già stati concessi la finestra si chiude da sola, ed è così che il permesso si rinnova.
+export async function signIn(scope = exportScope, hint?: string) {
   const fb = await firebase();
   if (!fb) throw new Error("Firebase non è configurato: segui il README.");
   const provider = new fb.auth.GoogleAuthProvider();
   for (const item of scope.split(" ")) provider.addScope(item);
+  if (hint) provider.setCustomParameters({ login_hint: hint });
   let token: string | undefined;
   try {
     const result = await fb.auth.signInWithPopup(fb.session, provider);

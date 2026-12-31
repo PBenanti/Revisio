@@ -65,7 +65,7 @@ export default function Settings({ user, token, expires, build, login, logout, t
             <button className="secondary" onClick={logout}><LogOut />Esci</button>
           </div>
           <div className={`notice ${token && minutes > 10 ? "" : "warn"}`}>
-            <span>{token ? `Revisio può dare comandi a Google ancora per ${minutes} ${minutes === 1 ? "minuto" : "minuti"}.` : "Il permesso con cui Revisio dà comandi a Google è scaduto."} Serve per esportare, scegliere il documento, avviare, fermare e seguire una scrittura. Una scrittura già avviata prosegue anche a permesso scaduto.</span>
+            <span>{token ? `Revisio può dare comandi a Google ancora per ${minutes} ${minutes === 1 ? "minuto" : "minuti"}.` : "Il permesso con cui Revisio dà comandi a Google è scaduto."} Dura un’ora: in Scrittura programmata e in Aula Revisio lo rinnova da sé al primo clic, con una finestra di Google che si chiude da sola. Serve per esportare, scegliere il documento, avviare, fermare e seguire una scrittura. Una scrittura già avviata prosegue anche a permesso scaduto.</span>
             <button className={token && minutes > 10 ? "secondary" : "primary"} onClick={login}><RefreshCw />Rinnova</button>
           </div>
         </>}

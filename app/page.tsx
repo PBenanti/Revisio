@@ -57,6 +57,10 @@ export default function Page() {
   const [cloud, setCloud] = useState<"off" | "on" | "error">("off");
   const latest = useRef<Draft[]>([]);
   const expiration = useRef<number>(0);
+  const pending = useRef<Promise<string | undefined>>(undefined);
+  const loud = useRef(false);
+  const [refused, setRefused] = useState(false);
+  const [now, setNow] = useState(() => Date.now());
   const past = useRef<Content[]>([]);
   const future = useRef<Content[]>([]);
   const doc = drafts[0];
@@ -135,24 +139,51 @@ export default function Page() {
 
   // Un solo accesso a Google per tutta l'app: esportazione, elenco dei documenti e comandi al
   // servizio di scrittura. Il permesso dura circa un'ora; una scrittura già avviata non ne dipende.
-  async function login() {
-    try {
-      const auth = await signIn(`${exportScope} ${serviceScope} ${driveScope}`);
-      clearTimeout(expiration.current);
-      setToken(auth.access_token);
-      setExpires(Date.now() + auth.expires_in * 1000);
-      expiration.current = window.setTimeout(() => setToken(""), Math.max(0, auth.expires_in - 60) * 1000);
-      setWarning("");
-      return auth.access_token;
-    } catch (e) {
-      setWarning((e as Error).message);
-    }
+  // `quiet` è il rinnovo automatico: se non riesce non mostra errori e non riprova da solo.
+  function connect(quiet: boolean): Promise<string | undefined> {
+    if (!quiet) loud.current = true; // un clic su «Collega» durante un rinnovo automatico: l’errore va mostrato
+    return pending.current ??= (async () => {
+      try {
+        const auth = await signIn(`${exportScope} ${serviceScope} ${driveScope}`, user?.email ?? undefined);
+        clearTimeout(expiration.current);
+        setToken(auth.access_token);
+        setExpires(Date.now() + auth.expires_in * 1000);
+        expiration.current = window.setTimeout(() => setToken(""), Math.max(0, auth.expires_in - 60) * 1000);
+        setWarning("");
+        setRefused(false);
+        return auth.access_token;
+      } catch (e) {
+        if (loud.current) setWarning((e as Error).message); else setRefused(true);
+      } finally {
+        pending.current = undefined;
+        loud.current = false;
+      }
+    })();
   }
+  const login = () => connect(false);
+
+  // Google non rinnova il permesso da solo e il browser apre finestre solo dopo un gesto: il rinnovo
+  // parte quindi al primo clic, quando mancano meno di cinque minuti alla scadenza o è già scaduto,
+  // e solo nelle sezioni che parlano con Google. Nei Testi nessuna finestra interrompe la scrittura.
+  const renewable = Boolean(user) && !refused && (section === "scrittura" || section === "aula") && (token ? expires > 0 && expires - now < 5 * 60_000 : true);
+  useEffect(() => {
+    if (!user || !expires) return;
+    const timer = window.setInterval(() => setNow(Date.now()), 30_000);
+    return () => clearInterval(timer);
+  }, [user, expires]);
+  useEffect(() => {
+    if (!renewable) return;
+    const renew = () => { void connect(true); };
+    window.addEventListener("click", renew, true);
+    return () => window.removeEventListener("click", renew, true);
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [renewable]);
 
   function logout() {
     clearTimeout(expiration.current);
     setToken("");
     setExpires(0);
+    setRefused(false);
     void signOut();
   }
 
@@ -212,7 +243,7 @@ export default function Page() {
   const dark = theme === "dark" || (theme === "system" && systemDark);
   const words = count(doc);
   const status = saved === "saved" ? "Salvato su questo dispositivo" : saved === "saving" ? "Salvataggio…" : "Non salvato: esporta una copia";
-  const account = !user ? "Google non collegato" : token ? "Google collegato" : "Permesso scaduto: rinnova";
+  const account = !user ? "Google non collegato" : token ? "Google collegato" : refused ? "Permesso scaduto: rinnova" : "Permesso da rinnovare";
   const editor = (review: boolean) => <Editor key={`${doc.id}-${review}`} doc={doc} change={change} startAt={startAt} review={review}
     undo={past.current.length ? () => travel(past.current, future.current) : undefined}
     redo={future.current.length ? () => travel(future.current, past.current) : undefined}

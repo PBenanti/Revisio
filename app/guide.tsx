@@ -51,7 +51,7 @@ const chapters: { title: string; lead: string; body: ReactNode }[] = [
     lead: "Si fa una volta sola: l’accesso a Google, il servizio di scrittura e, se vuoi le alterazioni, la chiave di un modello.",
     body: <>
       <h3>Collegare Google</h3>
-      <p>In <strong>Impostazioni → Account Google</strong> premi <strong>Collega Google</strong> e concedi i permessi. L’accesso è uno solo per tutta l’app. Il permesso con cui Revisio dà comandi a Google dura circa un’ora e si rinnova con un clic; una scrittura già avviata non ne dipende.</p>
+      <p>In <strong>Impostazioni → Account Google</strong> premi <strong>Collega Google</strong> e concedi i permessi. L’accesso è uno solo per tutta l’app. Il permesso con cui Revisio dà comandi a Google dura circa un’ora. In Scrittura programmata e in Aula Revisio lo rinnova da sé al primo clic, quando mancano meno di cinque minuti alla scadenza: compare una finestra di Google che si chiude da sola. Una scrittura già avviata non ne dipende.</p>
       <h3>Installare il servizio di scrittura</h3>
       <ol className="steps-list">
         <li>Nella console Google Cloud del progetto, in Google Auth Platform → <strong>Accesso ai dati</strong>, aggiungi gli ambiti <code>…/auth/documents</code>, <code>…/auth/spreadsheets</code> e <code>…/auth/script.scriptapp</code>.</li>
@@ -178,7 +178,7 @@ const chapters: { title: string; lead: string; body: ReactNode }[] = [
       <h3>I limiti d’uso</h3>
       <ul className="points">
         <li>Per gestire cartelle e file Revisio chiede a Google l’accesso completo a Drive. Lo usa solo per ciò che fai nel selettore.</li>
-        <li>Il permesso verso Google scade dopo circa un’ora: per vedere lo stato o dare comandi va rinnovato. La scrittura prosegue comunque.</li>
+        <li>Il permesso verso Google scade dopo circa un’ora e si rinnova al primo clic, con una finestra che si chiude da sola. In aula conviene rinnovarlo da Impostazioni prima di proiettare. La scrittura prosegue comunque.</li>
         <li>Apps Script limita il tempo giornaliero di esecuzione degli attivatori. Le pause tra le sessioni non lo consumano.</li>
         <li>Con Claude o Gemini il testo viene inviato dal browser al fornitore del modello, a consumo sulla tua chiave.</li>
         <li>I testi si sincronizzano tra i dispositivi; le versioni locali e le chiavi no.</li>
